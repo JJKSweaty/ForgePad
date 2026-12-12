@@ -11,7 +11,10 @@ frontend/node_modules
 node_modules
 cloud/node_modules
 frontend/dist
-backend/tests
+backend/tests/*
+!backend/tests/fixtures/
+backend/tests/fixtures/*
+!backend/tests/fixtures/written-workspace.json
 recordings
 backups
 .local
