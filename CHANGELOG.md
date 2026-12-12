@@ -1,5 +1,12 @@
 # ForgePad release notes
 
+## 0.3.12 — 2026-12-12
+
+### Improved
+- A new workspace puts the next exercise first, maps each learning path as a circuit trace and pairs a narrow navigation rail with ink and paper themes.
+- Browse a ruled exercise index with persistent filters or jump to a roadmap chapter directly. Progress keeps goals visible before the first attempt.
+- Distinguish the brief, editor and test results at a glance. Restoring a checkpoint now keeps the active source file instead of switching to a header.
+
 ## 0.3.11 — 2026-12-12
 
 ### Improved
