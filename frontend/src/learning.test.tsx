@@ -12,6 +12,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { QuestionBank as ControlledQuestionBank } from "./QuestionBank";
 import { ProgressPage } from "./ProgressPage";
+import { RoadmapsPage } from "./RoadmapsPage";
 import { TestCasesEditor } from "./TestCasesEditor";
 import { calendarDate, questionAction } from "./learning";
 import type { Progress, Question } from "./api";
@@ -471,4 +472,56 @@ it("discards validation responses when the package changes before validation fin
   resolve({ valid: true, token: "earlier", errors: [] });
   await screen.findByText("Validate package");
   expect(screen.queryByText("Confirm and publish")).toBeNull();
+});
+
+it("jumps to a roadmap chapter without losing direct exercise actions", async () => {
+  const user = userEvent.setup();
+  const practice = vi.fn();
+  api.mockResolvedValueOnce({
+    due_reviews: [],
+    roadmaps: [
+      {
+        id: "complete-firmware-interview",
+        title: "Complete firmware",
+        description: "Practice one chapter at a time.",
+        total: 2,
+        solved: 0,
+        mastered: 0,
+        completion_percent: 0,
+        mastery_rule: "Repeat the work to improve.",
+        steps: [
+          {
+            question_id: "volatile-atomicity",
+            title: "Volatile access",
+            topics: ["C"],
+            status: "not_started",
+            available: true,
+            order: 1,
+          },
+          {
+            question_id: "timer-rollover",
+            title: "Timer rollover",
+            topics: ["Timer"],
+            status: "not_started",
+            available: true,
+            order: 2,
+          },
+        ],
+      },
+    ],
+  });
+  render(
+    <RoadmapsPage questions={[]} onPractice={practice} onInterview={vi.fn()} />,
+  );
+  const index = await screen.findByRole("navigation", {
+    name: "Chapters on this path",
+  });
+  await user.click(
+    within(index).getByRole("button", { name: "Time and state machines" }),
+  );
+  expect(document.activeElement).toBe(
+    screen.getByRole("heading", { name: "Time and state machines" }),
+  );
+  await user.click(screen.getByRole("button", { name: /Timer rollover/ }));
+  expect(practice).toHaveBeenCalledWith("timer-rollover", undefined);
 });

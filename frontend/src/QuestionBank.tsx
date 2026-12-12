@@ -19,6 +19,7 @@ import { QuestionStatus } from "./QuestionStatus";
 import { RecordDialog } from "./RecordDialog";
 import type { Question } from "./api";
 import { questionAction, questionState, stateLabels } from "./learning";
+import "./library-instrument.css";
 
 export function QuestionBank({
   questions,
@@ -208,9 +209,15 @@ export function QuestionBank({
     }
   }
   return (
-    <div className="page library-page">
-      <div className="page-heading compact-heading">
-        <h2>Question Library</h2>
+    <div className="page library-page instrument-library">
+      <div className="instrument-index-head">
+        <div>
+          <p className="instrument-eyebrow">Practice index / 01</p>
+          <h2>Question Library</h2>
+          <p className="instrument-index-deck">
+            Find a firmware exercise and get straight to work.
+          </p>
+        </div>
         <div className="button-row">
           {onAuthor && (
             <button className="primary" onClick={onAuthor}>
@@ -255,257 +262,287 @@ export function QuestionBank({
           {error}
         </div>
       )}
-      <div className="library-filters">
-        <label className="search-field">
-          <Search size={16} />
-          <input
-            ref={input}
-            aria-label="Search questions"
-            placeholder="Find a question by title, topic or keyword"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <kbd aria-hidden="true">/</kbd>
-        </label>
-        <div className="library-switches">
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={bookmarked}
-              onChange={(e) => setBookmarked(e.target.checked)}
-            />
-            Bookmarked
-          </label>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={archived}
-              onChange={(e) => setArchived(e.target.checked)}
-            />
-            Show archived
-          </label>
-        </div>
-        <div className="filters">
-          <select
-            aria-label="Question type"
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-          >
-            <option value="">All types</option>
-            {["coding", "theory", "debugging", "design", "code_review"].map(
-              (x) => (
-                <option key={x} value={x}>
-                  {readable(x)}
-                </option>
-              ),
-            )}
-          </select>
-          <select
-            aria-label="Difficulty"
-            value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value)}
-          >
-            <option value="">All difficulties</option>
-            {["beginner", "intermediate", "advanced", "expert"].map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Topic"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-          >
-            <option value="">All topics</option>
-            {topics.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Progress status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">All states</option>
-            {Object.entries(stateLabels).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Practice time limit"
-            value={minutes}
-            onChange={(e) => setMinutes(Number(e.target.value))}
-          >
-            <option value={0}>Any length</option>
-            {[15, 30, 45].map((n) => (
-              <option key={n} value={n}>
-                Up to {n} min
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Sort questions"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-          >
-            {Object.entries({
-              recent: "Recent activity",
-              difficulty: "Difficulty",
-              title: "Title",
-              duration: "Duration",
-            }).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      {chips.length > 0 && (
-        <div
-          className="filter-chips"
-          role="group"
-          aria-label="Active library filters"
+      <div className="instrument-library-grid">
+        <aside
+          className="instrument-refinery"
+          aria-label="Refine the question library"
         >
-          {chips.map(([label, remove], i) => (
-            <button
-              key={`${i}-${label}`}
-              onClick={remove}
-              aria-label={`Remove filter ${label}`}
-            >
-              {label}
-              <X size={12} />
-            </button>
-          ))}
-          <button className="text-button" onClick={clear}>
-            Clear filters
-          </button>
-        </div>
-      )}
-      <div className="list-caption">
-        <span role="status">
-          {filtered.length} {filtered.length === 1 ? "question" : "questions"}
-        </span>
-        <span>
-          {filtered.filter((q) => questionState(q) === "in_progress").length} in
-          progress ·{" "}
-          {filtered.filter((q) => questionState(q) === "needs_review").length}{" "}
-          to review
-        </span>
-      </div>
-      <section
-        ref={results}
-        tabIndex={-1}
-        className="question-list dense-list"
-        aria-label="Question Library"
-      >
-        {filtered.slice(current * 40, current * 40 + 40).map((q) => (
-          <article
-            className={`library-row progress-${questionState(q)} ${q.archived ? "archived" : ""}`}
-            key={q.id}
-            data-progress={questionState(q)}
-          >
-            <button
-              className="row-open-target"
-              onClick={() => open(q)}
-              aria-label={`${questionAction(q)} ${q.title}`}
-              aria-describedby={`${statusPrefix}-${q.id}`}
-              title={`${questionAction(q)} ${q.title}`}
-            />
-            <QuestionStatus status={questionState(q)} marker />
-            <div className="library-row-title">
-              <h3>{q.title}</h3>
-              <div className="library-row-meta">
-                <span>{readable(q.type)}</span>
-                <span>{q.difficulty}</span>
-                <span>{q.duration_minutes} min</span>
-              </div>
-            </div>
-            <span className="library-row-topics" title={q.topics.join(" · ")}>
-              {q.topics.join(" · ")}
-            </span>
-            <div
-              className="question-status-stack"
-              id={`${statusPrefix}-${q.id}`}
-            >
-              <QuestionStatus status={questionState(q)} />
-              {q.has_completed && questionState(q) !== "completed" && (
-                <small className="completion-history">
-                  <Check size={12} aria-hidden="true" />
-                  Previously completed
-                </small>
-              )}
-            </div>
-            <span className="row-action-label">
-              {questionAction(q)}
-              <ChevronRight size={15} />
-            </span>
-            <button
-              className={`bookmark-button row-control ${q.bookmarked ? "selected" : ""}`}
-              aria-label={`${q.bookmarked ? "Remove bookmark from" : "Bookmark"} ${q.title}`}
-              aria-pressed={!!q.bookmarked}
-              onClick={() => void patch(q, { bookmarked: !q.bookmarked })}
-            >
-              <Bookmark
-                size={17}
-                fill={q.bookmarked ? "currentColor" : "none"}
+          <p className="instrument-rail-label">Refine the index</p>
+          <div className="library-filters">
+            <label className="search-field">
+              <Search size={16} />
+              <input
+                ref={input}
+                aria-label="Search questions"
+                placeholder="Find a question by title, topic or keyword"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
               />
-            </button>
-            <Popover.Root>
-              <Popover.Trigger
-                className="icon-button row-control"
-                aria-label={`Actions for ${q.title}`}
+              <kbd aria-hidden="true">/</kbd>
+            </label>
+            <div className="library-switches">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={bookmarked}
+                  onChange={(e) => setBookmarked(e.target.checked)}
+                />
+                Bookmarked
+              </label>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={archived}
+                  onChange={(e) => setArchived(e.target.checked)}
+                />
+                Show archived
+              </label>
+            </div>
+            <div className="filters">
+              <select
+                aria-label="Question type"
+                value={type}
+                onChange={(e) => setType(e.target.value)}
               >
-                <MoreHorizontal size={17} />
-              </Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Content
-                  className="action-menu"
-                  align="end"
-                  sideOffset={5}
-                >
-                  <Popover.Close
-                    onClick={() => void patch(q, { archived: !q.archived })}
-                  >
-                    {q.archived ? "Unarchive" : "Archive"}
-                  </Popover.Close>
-                </Popover.Content>
-              </Popover.Portal>
-            </Popover.Root>
-          </article>
-        ))}
-        {!filtered.length && (
-          <div className="compact-empty">
-            <strong>No matching questions</strong>
-            <p>
-              {chips.length
-                ? "Your active filters returned no questions. Remove a filter or clear filters to see more."
-                : "Add or import a question to start practicing."}
-            </p>
-            {chips.length > 0 && <button onClick={clear}>Clear filters</button>}
+                <option value="">All types</option>
+                {["coding", "theory", "debugging", "design", "code_review"].map(
+                  (x) => (
+                    <option key={x} value={x}>
+                      {readable(x)}
+                    </option>
+                  ),
+                )}
+              </select>
+              <select
+                aria-label="Difficulty"
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value)}
+              >
+                <option value="">All difficulties</option>
+                {["beginner", "intermediate", "advanced", "expert"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Topic"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+              >
+                <option value="">All topics</option>
+                {topics.map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Progress status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="">All states</option>
+                {Object.entries(stateLabels).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Practice time limit"
+                value={minutes}
+                onChange={(e) => setMinutes(Number(e.target.value))}
+              >
+                <option value={0}>Any length</option>
+                {[15, 30, 45].map((n) => (
+                  <option key={n} value={n}>
+                    Up to {n} min
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Sort questions"
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                {Object.entries({
+                  recent: "Recent activity",
+                  difficulty: "Difficulty",
+                  title: "Title",
+                  duration: "Duration",
+                }).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        )}
-      </section>
-      {pages > 1 && (
-        <nav className="pagination" aria-label="Question pages">
-          <button
-            disabled={current === 0}
-            onClick={() => changePage(current - 1)}
+        </aside>
+        <div className="instrument-ledger">
+          {chips.length > 0 && (
+            <div
+              className="filter-chips"
+              role="group"
+              aria-label="Active library filters"
+            >
+              {chips.map(([label, remove], i) => (
+                <button
+                  key={`${i}-${label}`}
+                  onClick={remove}
+                  aria-label={`Remove filter ${label}`}
+                >
+                  {label}
+                  <X size={12} />
+                </button>
+              ))}
+              <button className="text-button" onClick={clear}>
+                Clear filters
+              </button>
+            </div>
+          )}
+          <div className="list-caption instrument-ledger-caption">
+            <span role="status">
+              {filtered.length}{" "}
+              {filtered.length === 1 ? "question" : "questions"}
+            </span>
+            <span>
+              {
+                filtered.filter((q) => questionState(q) === "in_progress")
+                  .length
+              }{" "}
+              in progress ·{" "}
+              {
+                filtered.filter((q) => questionState(q) === "needs_review")
+                  .length
+              }{" "}
+              to review
+            </span>
+          </div>
+          {filtered.length > 0 && (
+            <div className="instrument-ledger-key" aria-hidden="true">
+              <span>Exercise</span>
+              <span>Topics</span>
+              <span>Progress</span>
+              <span>Action</span>
+            </div>
+          )}
+          <section
+            ref={results}
+            tabIndex={-1}
+            className="question-list dense-list"
+            aria-label="Question Library"
           >
-            Previous
-          </button>
-          <span>
-            {current + 1} / {pages}
-          </span>
-          <button
-            disabled={current + 1 === pages}
-            onClick={() => changePage(current + 1)}
-          >
-            Next
-          </button>
-        </nav>
-      )}
+            {filtered.slice(current * 40, current * 40 + 40).map((q) => (
+              <article
+                className={`library-row progress-${questionState(q)} ${q.archived ? "archived" : ""}`}
+                key={q.id}
+                data-progress={questionState(q)}
+              >
+                <button
+                  className="row-open-target"
+                  onClick={() => open(q)}
+                  aria-label={`${questionAction(q)} ${q.title}`}
+                  aria-describedby={`${statusPrefix}-${q.id}`}
+                  title={`${questionAction(q)} ${q.title}`}
+                />
+                <QuestionStatus status={questionState(q)} marker />
+                <div className="library-row-title">
+                  <h3>{q.title}</h3>
+                  <div className="library-row-meta">
+                    <span>{readable(q.type)}</span>
+                    <span>{q.difficulty}</span>
+                    <span>{q.duration_minutes} min</span>
+                  </div>
+                </div>
+                <span
+                  className="library-row-topics"
+                  title={q.topics.join(" · ")}
+                >
+                  {q.topics.join(" · ")}
+                </span>
+                <div
+                  className="question-status-stack"
+                  id={`${statusPrefix}-${q.id}`}
+                >
+                  <QuestionStatus status={questionState(q)} />
+                  {q.has_completed && questionState(q) !== "completed" && (
+                    <small className="completion-history">
+                      <Check size={12} aria-hidden="true" />
+                      Previously completed
+                    </small>
+                  )}
+                </div>
+                <span className="row-action-label">
+                  {questionAction(q)}
+                  <ChevronRight size={15} />
+                </span>
+                <button
+                  className={`bookmark-button row-control ${q.bookmarked ? "selected" : ""}`}
+                  aria-label={`${q.bookmarked ? "Remove bookmark from" : "Bookmark"} ${q.title}`}
+                  aria-pressed={!!q.bookmarked}
+                  onClick={() => void patch(q, { bookmarked: !q.bookmarked })}
+                >
+                  <Bookmark
+                    size={17}
+                    fill={q.bookmarked ? "currentColor" : "none"}
+                  />
+                </button>
+                <Popover.Root>
+                  <Popover.Trigger
+                    className="icon-button row-control"
+                    aria-label={`Actions for ${q.title}`}
+                  >
+                    <MoreHorizontal size={17} />
+                  </Popover.Trigger>
+                  <Popover.Portal>
+                    <Popover.Content
+                      className="action-menu"
+                      align="end"
+                      sideOffset={5}
+                    >
+                      <Popover.Close
+                        onClick={() => void patch(q, { archived: !q.archived })}
+                      >
+                        {q.archived ? "Unarchive" : "Archive"}
+                      </Popover.Close>
+                    </Popover.Content>
+                  </Popover.Portal>
+                </Popover.Root>
+              </article>
+            ))}
+            {!filtered.length && (
+              <div className="compact-empty">
+                <strong>No matching questions</strong>
+                <p>
+                  {chips.length
+                    ? "Your active filters returned no questions. Remove a filter or clear filters to see more."
+                    : "Add or import a question to start practicing."}
+                </p>
+                {chips.length > 0 && (
+                  <button onClick={clear}>Clear filters</button>
+                )}
+              </div>
+            )}
+          </section>
+          {pages > 1 && (
+            <nav className="pagination" aria-label="Question pages">
+              <button
+                disabled={current === 0}
+                onClick={() => changePage(current - 1)}
+              >
+                Previous
+              </button>
+              <span>
+                {current + 1} / {pages}
+              </span>
+              <button
+                disabled={current + 1 === pages}
+                onClick={() => changePage(current + 1)}
+              >
+                Next
+              </button>
+            </nav>
+          )}
+        </div>
+      </div>
       {importing && (
         <ImportDialog
           onClose={() => setImporting(false)}
