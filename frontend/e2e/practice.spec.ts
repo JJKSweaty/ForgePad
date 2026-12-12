@@ -496,3 +496,31 @@ test("a timed roadmap interview starts on the selected path", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
 });
+
+test("switching response sections restores the caret and keeps both answers", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("button", { name: "Practice", exact: true })
+    .click();
+  await page.getByLabel("Question type").selectOption("theory");
+  await page
+    .locator(".library-row")
+    .first()
+    .locator(".row-open-target")
+    .click();
+  const response = page.getByRole("textbox", { name: "Written response" });
+  await response.fill("ABC");
+  await response.press("ArrowLeft");
+  await page.getByRole("button", { name: /2\. Example/ }).click();
+  await expect(response).toBeFocused();
+  await page.keyboard.type("Timer");
+  await page.getByRole("button", { name: /1\. Explanation/ }).click();
+  await expect(response).toBeFocused();
+  await page.keyboard.type("-");
+  await expect(response).toHaveValue("AB-C");
+  await page.getByRole("button", { name: /2\. Example/ }).click();
+  await expect(response).toHaveValue("Timer");
+});

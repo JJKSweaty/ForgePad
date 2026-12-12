@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, useLayoutEffect, useRef } from "react";
 import type { Question } from "./api";
 import { outlines } from "./writtenWorkspace";
 import type { WrittenWorkspace } from "./writtenWorkspace";
@@ -25,6 +25,46 @@ export default function ReasoningWorkspace({
   const current = outline.find(([id]) => id === section) ?? outline[0];
   const text = workspace.sections[current[0]] ?? "";
   const diagram = workspace.mode === "design" && current[0] === "architecture";
+  const answer = useRef<HTMLTextAreaElement>(null);
+  const positions = useRef(
+    new Map<string, { start: number; end: number; top: number }>(),
+  );
+  const focusRequested = useRef(false);
+  function rememberPosition() {
+    const editor = answer.current;
+    if (editor)
+      positions.current.set(current[0], {
+        start: editor.selectionStart,
+        end: editor.selectionEnd,
+        top: editor.scrollTop,
+      });
+  }
+  function focusAnswer() {
+    const editor = answer.current;
+    if (!editor) return;
+    const saved = positions.current.get(current[0]);
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(
+      saved?.start ?? editor.value.length,
+      saved?.end ?? editor.value.length,
+    );
+    if (saved) editor.scrollTop = saved.top;
+  }
+  // Never take focus on initial load, autosave or a dictation update.
+  useLayoutEffect(() => {
+    if (!focusRequested.current) return;
+    focusRequested.current = false;
+    focusAnswer();
+  });
+  function selectSection(id: string) {
+    rememberPosition();
+    if (id === current[0]) {
+      focusAnswer();
+      return;
+    }
+    focusRequested.current = true;
+    onSectionChange(id);
+  }
   return (
     <div className={`reasoning-workspace reasoning-${workspace.mode}`}>
       <h2 className="sr-only">
@@ -45,7 +85,7 @@ export default function ReasoningWorkspace({
             type="button"
             aria-pressed={current[0] === id}
             disabled={dictating}
-            onClick={() => onSectionChange(id)}
+            onClick={() => selectSection(id)}
           >
             {i + 1}. {title}
             {workspace.sections[id]?.trim() ? (
@@ -73,7 +113,15 @@ export default function ReasoningWorkspace({
                 type="button"
                 aria-pressed={view === tab}
                 disabled={dictating}
-                onClick={() => setView(tab)}
+                onClick={() => {
+                  if (view === tab) {
+                    focusAnswer();
+                    return;
+                  }
+                  rememberPosition();
+                  focusRequested.current = tab === "notes";
+                  setView(tab);
+                }}
               >
                 {tab === "notes" ? "Notes" : "Diagram"}
               </button>
@@ -106,6 +154,7 @@ export default function ReasoningWorkspace({
         <label className="reasoning-answer">
           <span className="sr-only">Your {current[1].toLowerCase()}</span>
           <textarea
+            ref={answer}
             aria-label="Written response"
             aria-describedby="section-guidance"
             value={text}

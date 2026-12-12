@@ -234,3 +234,69 @@
 .instrument-authoring .authoring-action kbd {
   font: 10px/1.4 var(--instrument-mono, ui-monospace, monospace);
 }
+
+/* The composer needs writing space, not another persistent side rail. */
+.settings-page:has(.instrument-authoring) {
+  max-width: 1320px;
+  padding: 18px clamp(16px, 3vw, 40px) 36px;
+}
+.settings-page:has(.instrument-authoring) > .page-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  padding: 0;
+  margin: 0;
+}
+.settings-layout:has(.instrument-authoring) {
+  display: block;
+}
+.settings-layout:has(.instrument-authoring) .settings-navigation {
+  display: flex;
+  flex-direction: row;
+  gap: 6px;
+  flex-wrap: wrap;
+  position: static;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+.settings-layout:has(.instrument-authoring) .settings-navigation button {
+  width: auto;
+  min-height: 30px;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.settings-content > .instrument-authoring.page {
+  padding: 0;
+  max-width: none;
+}
+.instrument-authoring .authoring-heading {
+  margin-top: 4px;
+}
+.instrument-authoring .authoring-heading h2 {
+  margin-bottom: 3px;
+}
+@media (max-height: 740px) {
+  .settings-page:has(.instrument-authoring) {
+    padding-top: 8px;
+  }
+  .instrument-authoring .authoring-heading p {
+    display: none;
+  }
+  .instrument-authoring .authoring-heading h2 {
+    font-size: 24px;
+    margin: 0;
+  }
+  .instrument-authoring .authoring-heading {
+    align-items: center;
+    padding-bottom: 9px;
+  }
+  .instrument-authoring .authoring-studio .section-header {
+    padding-top: 8px;
+  }
+  .instrument-authoring .question-create-form {
+    row-gap: 9px;
+  }
+}

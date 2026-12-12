@@ -384,3 +384,22 @@ test("C syntax uses distinct colors for functions, types, variables and literals
     });
   }
 });
+
+test("compact Results returns keyboard focus to the code without replacing the draft", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 640 });
+  await openEditor(page);
+  const input = page.locator(".monaco-editor textarea.inputarea");
+  await page.getByRole("button", { name: "Focus editor", exact: true }).click();
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("// preserve active tab");
+  await page.getByRole("button", { name: "Show results", exact: true }).click();
+  await page.keyboard.press("Alt+Shift+e");
+  await expect(input).toBeFocused();
+  await expect(page.locator(".view-lines")).toContainText(
+    "preserve active tab",
+  );
+});

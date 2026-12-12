@@ -368,6 +368,26 @@ it("identifies OpenRouter coaching and its data flow before asking", async () =>
   await within(coach).findByText("How will you handle a full queue?");
 });
 
+it("returns to the previous selection when moving between answer sections", async () => {
+  const user = userEvent.setup();
+  open({ ...base, type: "theory" });
+  const editor = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+    name: "Written response",
+  });
+  expect(document.activeElement).not.toBe(editor);
+  editor.focus();
+  editor.setSelectionRange(3, 11);
+  await user.click(screen.getByRole("button", { name: "2. Example" }));
+  expect(document.activeElement).toBe(editor);
+  await user.keyboard("A timer");
+  await user.click(screen.getByRole("button", { name: /1\. Explanation/ }));
+  expect(document.activeElement).toBe(editor);
+  expect([editor.selectionStart, editor.selectionEnd]).toEqual([3, 11]);
+  await user.click(screen.getByRole("button", { name: /2\. Example/ }));
+  await user.keyboard(" fires");
+  expect(editor.value).toBe("A timer fires");
+});
+
 it("keeps separate written sections in autosave, checkpoints and submitted self-assessment", async () => {
   const user = userEvent.setup();
   open({ ...base, type: "theory" });

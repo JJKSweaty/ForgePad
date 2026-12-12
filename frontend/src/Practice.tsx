@@ -539,12 +539,19 @@ export default function Practice({
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        document.querySelector(
+          '[role="dialog"][aria-modal="true"], [role="dialog"][data-state="open"]',
+        )
+      )
+        return;
+      if (
         e.code === "KeyE" &&
         e.altKey &&
         e.shiftKey &&
         !e.metaKey &&
         !e.ctrlKey &&
-        !e.isComposing &&
         coding &&
         activeFile &&
         !resetConfirm &&
@@ -745,18 +752,23 @@ export default function Practice({
           <ChevronLeft size={19} />
         </button>
         <div className="instrument-project">
-          <div className="instrument-path">
-            <span>{sessionId ? "Mock interview" : "Practice"}</span>
-            <span aria-hidden="true">/</span>
-            <span>{modeNames[mode]}</span>
-          </div>
+          {sessionId && (
+            <div className="instrument-path">
+              Mock interview · {modeNames[mode]}
+            </div>
+          )}
           <h1>{question.title}</h1>
           <div className="instrument-project-meta">
             <span className={`badge ${question.difficulty}`}>
               {question.difficulty}
             </span>
             <span>{question.duration_minutes} min</span>
-            <span>v{question.version}</span>
+            <span title={question.id}>v{question.version}</span>
+            <span className="workspace-status">
+              <span className="save-status" role="status">
+                {saveStatus}
+              </span>
+            </span>
           </div>
         </div>
         <div className="practice-actions">
@@ -878,14 +890,6 @@ export default function Practice({
             </Popover.Portal>
           </Popover.Root>
         </div>
-      </div>
-      <div className="workspace-status">
-        <span className="instrument-project-id" title={question.id}>
-          {question.id}
-        </span>
-        <span className="save-status" role="status">
-          {saveStatus}
-        </span>
       </div>
       {narrow && (
         <div
@@ -1336,7 +1340,7 @@ export default function Practice({
                   {question.language === "cpp" ? "C++17" : "C11"} · UTF-8
                 </span>
                 <span className="autocomplete-status">
-                  Ctrl + Space: autocomplete · Ctrl + M: let Tab move focus
+                  Ctrl + M: let Tab move focus
                 </span>
               </div>
             </>
