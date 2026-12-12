@@ -582,3 +582,58 @@ def test_hosted_guided_interview_does_not_construct_or_use_device_providers(tmp_
         next_stage = client.post(endpoint, json={"type": "advance"}).json()
         assert next_stage["state"] != session["state"]
         assert next_stage["transcript"][-1]["role"] == "interviewer"
+
+
+def test_import_examples_publish_only_on_approval_and_reopen_safely(tmp_path, package):
+    from pathlib import Path
+
+    examples = Path(__file__).resolve().parents[2] / "frontend/src/importExamples"
+    coding = json.loads((examples / "coding.json").read_text())
+    theory = json.loads((examples / "theory.json").read_text())
+    worker = FakeRunner()
+    with client_for(tmp_path, package, worker) as client:
+        for broken in ({}, {"sensor.h": "unsigned f(void);"},
+                       {"sensor.c": "unsigned f(void); /* { TODO } */"}, coding["reference_solution"]):
+            result = client.post("/api/imports/validate", json={
+                "question": {**coding, "starter_files": broken}
+            }).json()
+            assert not result["valid"] and "token" not in result
+            assert "starter_files" in result["errors"][0]
+        assert not worker.calls
+        for question in (coding, theory):
+            result = client.post("/api/imports/validate", json={"question": question}).json()
+            assert result["valid"], result["errors"]
+            assert "reference_solution" not in result["question"]
+            assert client.get("/api/questions/" + question["id"]).status_code == 404
+            published = client.post("/api/imports/publish", json={"token": result["token"]})
+            assert published.status_code == 201 and "solution_notes" not in published.json()
+        assert len(worker.calls) == 1
+    with client_for(tmp_path, package) as client:
+        for question in (coding, theory):
+            safe = client.get("/api/questions/" + question["id"]).json()
+            assert safe["starter_files"] == question["starter_files"]
+            assert "reference_solution" not in safe
+            assert client.get("/api/drafts/" + question["id"]).json()["files"] == question["starter_files"]
+
+
+def test_hosted_publish_uses_staged_token_not_a_second_question_body():
+    """Exercise the real store request serialization without any cloud credentials."""
+    import httpx
+    from forgepad.supabase_store import SupabaseStore
+
+    requests = []
+
+    def handle(request):
+        requests.append((request.method, request.url.path, json.loads(request.content)))
+        return httpx.Response(200, json={"id": "demo"})
+
+    store = SupabaseStore.__new__(SupabaseStore)
+    store.base = "https://example.invalid/rest/v1"
+    with httpx.Client(transport=httpx.MockTransport(handle), trust_env=False) as store.client:
+        store.stage_import("one-use", {"id": "demo"})
+        assert len(requests) == 1
+        assert requests[0][:2] == ("POST", "/rest/v1/forgepad_records")
+        assert requests[0][2]["namespace"] == "imports"
+        assert requests[0][2]["payload"]["question"] == {"id": "demo"}
+        assert store.publish_import("one-use") == {"id": "demo"}
+        assert requests[1] == ("POST", "/rest/v1/rpc/forgepad_publish_import", {"p_token": "one-use"})

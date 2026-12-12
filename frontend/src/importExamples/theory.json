@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "version": 1,
+  "difficulty": "beginner",
+  "duration_minutes": 15,
+  "source": {
+    "name": "BitReady authoring examples",
+    "url": "",
+    "license": "CC0-1.0"
+  },
+  "id": "sample-uart-backpressure",
+  "title": "A serial queue fills up",
+  "description": "Plan how to handle a burst without silently dropping bytes.",
+  "type": "theory",
+  "topics": [
+    "UART",
+    "backpressure"
+  ],
+  "language": "independent",
+  "prompt": "A receiver handles 115200 baud UART, 8N1. The consumer pauses for 20 ms with an empty 128-byte queue. Is the queue sufficient? Explain your assumptions and how to detect, mitigate and recover from overflow.",
+  "constraints": [
+    "No DMA or additional RAM. The sender supports hardware flow control."
+  ],
+  "starter_files": {},
+  "reference_solution": {},
+  "test_config": null,
+  "rubric": [
+    "40: Derive the maximum traffic from the frame size and pause length.",
+    "35: Explain buffer occupancy and flow-control latency.",
+    "25: Propose observable recovery and a repeatable stress test."
+  ],
+  "follow_ups": [
+    "What if the peer ignores CTS?",
+    "Where should you set a high-water mark?",
+    "How would you measure the longest consumer stall?"
+  ],
+  "hints": [
+    "Account for the start and stop bits before converting baud to bytes per second."
+  ]
+}

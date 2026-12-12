@@ -13,22 +13,31 @@ const templates: Record<string, [string, string]> = {
   ],
   "reverse-bits": ["uint32_t reverse_bits(uint32_t value)", "0"],
 };
-const placeholder = '#include "exercise.h"\n/* Implement the declared function. */\n';
+const placeholder =
+  '#include "exercise.h"\n/* Implement the declared function. */\n';
 
 export function practiceStarters(q: Question, d: Draft): [Question, Draft] {
   const files = q.starter_files;
   if (
-    q.version !== 1 || q.type !== "coding" ||
-    !Object.hasOwn(templates, q.id) || files?.["exercise.c"] !== placeholder
-  ) return [q, d];
+    q.version !== 1 ||
+    q.type !== "coding" ||
+    !Object.hasOwn(templates, q.id) ||
+    files?.["exercise.c"] !== placeholder
+  )
+    return [q, d];
   const [signature, fallback] = templates[q.id];
   if (!files["exercise.h"]?.includes(signature + ";")) return [q, d];
   const starter = {
     ...files,
     "exercise.c": `#include "exercise.h"\n\n${signature} {\n    /* TODO: implement the contract. */\n    return ${fallback};\n}\n`,
   };
-  const fresh = !d.updated_at && !d.answer &&
+  const fresh =
+    !d.updated_at &&
+    !d.answer &&
     Object.keys(d.files).length === Object.keys(files).length &&
     Object.entries(files).every(([name, content]) => d.files[name] === content);
-  return [{ ...q, starter_files: starter }, fresh ? { ...d, files: starter } : d];
+  return [
+    { ...q, starter_files: starter },
+    fresh ? { ...d, files: starter } : d,
+  ];
 }

@@ -562,6 +562,7 @@ export function QuestionBank({
         <ImportDialog
           onClose={() => setImporting(false)}
           onPublished={refresh}
+          onPractice={onPractice}
         />
       )}
     </div>
@@ -570,7 +571,9 @@ export function QuestionBank({
 function ImportDialog({
   onClose,
   onPublished,
+  onPractice,
 }: {
+  onPractice: (id: string, version?: number) => void;
   onClose: () => void;
   onPublished: () => Promise<void>;
 }) {
@@ -593,6 +596,9 @@ function ImportDialog({
     } | null>(null),
     [published, setPublished] = useState(false),
     [recoveryAvailable, setRecoveryAvailable] = useState(true);
+  const written = kind === "theory" || kind === "design";
+  const [copyStatus, setCopyStatus] = useState("");
+  const promptField = useRef<HTMLTextAreaElement>(null);
   const sourceInput = useRef<HTMLTextAreaElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const errorHeading = useRef<HTMLDivElement>(null);
@@ -613,6 +619,29 @@ function ImportDialog({
     else clearAuthoringRecovery(importRecoveryKey);
     setErrors([]);
     setPreview(null);
+  }
+  async function loadExample(example: "coding" | "theory") {
+    if (
+      source.trim() &&
+      !window.confirm("Replace your current JSON with a worked example?")
+    )
+      return;
+    const revision = sourceRevision.current;
+    setBusy(true);
+    try {
+      const module =
+        example === "coding"
+          ? await import("./importExamples/coding.json")
+          : await import("./importExamples/theory.json");
+      if (revision === sourceRevision.current) {
+        editSource(JSON.stringify(module.default, null, 2));
+        sourceInput.current?.focus();
+      }
+    } catch (e) {
+      setErrors([message(e)]);
+    } finally {
+      setBusy(false);
+    }
   }
   async function validate() {
     const revision = sourceRevision.current;
@@ -638,6 +667,39 @@ function ImportDialog({
           "Paste one JSON question object, not a list or a plain-text prompt.",
         ]);
         return;
+      }
+      const pack = question as Record<string, unknown>;
+      if (pack.type === "coding" || pack.test_config) {
+        const files = Object.entries(pack.starter_files ?? {});
+        const cpp = pack.language === "cpp";
+        const reference = new Map(
+          Object.entries(pack.reference_solution ?? {}),
+        );
+        if (
+          files.length &&
+          reference.size === files.length &&
+          files.every(([name, code]) => reference.get(name) === code)
+        ) {
+          setErrors([
+            "starter_files: replace the complete reference with a non-solving stub.",
+          ]);
+          return;
+        }
+        if (
+          !files.some(
+            ([name, body]) =>
+              (cpp ? /\.(?:cpp|cc)$/ : /\.c$/).test(name) &&
+              typeof body === "string" &&
+              /\{[\s\S]*\}/.test(
+                body.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ""),
+              ),
+          )
+        ) {
+          setErrors([
+            `starter_files: supply an editable ${cpp ? "solution.cpp" : "solution.c"} (or equivalent) with the exact function signature and stub body, not just a header.`,
+          ]);
+          return;
+        }
       }
       const result = await post<{
         valid: boolean;
@@ -725,19 +787,54 @@ function ImportDialog({
               <Check size={30} />
               <h3>Question published</h3>
               <p>It is now available in your question bank.</p>
-              <button className="primary" onClick={onClose}>
-                Done
-              </button>
+              {preview?.question && (
+                <button
+                  className="primary"
+                  onClick={() => {
+                    onClose();
+                    onPractice(preview.question!.id, preview.question!.version);
+                  }}
+                >
+                  Open question
+                </button>
+              )}
+              <button onClick={onClose}>Done</button>
             </div>
           ) : (
             <div className="import-working">
-              <details className="import-generator">
+              <div className="button-row import-examples">
+                <span>Start with an example</span>
+                <button
+                  disabled={busy}
+                  onClick={() => void loadExample("coding")}
+                >
+                  C function
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() => void loadExample("theory")}
+                >
+                  Theory
+                </button>
+              </div>
+              <details
+                className="import-generator"
+                onChangeCapture={() => {
+                  setPrompt("");
+                  setCopyStatus("");
+                }}
+              >
                 <summary>Generate an authoring prompt</summary>
                 <p>
                   Describe a problem, then copy the resulting prompt to your
-                  preferred model. No text is sent to a model here.
+                  preferred AI. Paste its JSON below. No text is sent to a model
+                  here.
                 </p>
-                <div className="generator-options">
+                <fieldset
+                  disabled={busy}
+                  className="generator-options"
+                  style={{ border: 0, padding: 0, margin: 0 }}
+                >
                   <label>
                     Difficulty
                     <select
@@ -765,9 +862,13 @@ function ImportDialog({
                   <label>
                     Language
                     <select
-                      value={language}
+                      value={written ? "independent" : language}
+                      disabled={written}
                       onChange={(e) => setLanguage(e.target.value)}
                     >
+                      {written && (
+                        <option value="independent">Independent</option>
+                      )}
                       <option value="c">C11</option>
                       <option value="cpp">C++17</option>
                     </select>
@@ -783,10 +884,12 @@ function ImportDialog({
                       ))}
                     </select>
                   </label>
-                </div>
+                </fieldset>
                 <div className="inline-form">
                   <input
                     aria-label="Question idea"
+                    disabled={busy}
+                    maxLength={5000}
                     placeholder="e.g. A fixed-size ring buffer for UART bytes"
                     value={idea}
                     onChange={(e) => setIdea(e.target.value)}
@@ -802,7 +905,7 @@ function ImportDialog({
                             idea,
                             difficulty,
                             duration_minutes: duration,
-                            language,
+                            language: written ? "independent" : language,
                             type: kind,
                           },
                         );
@@ -820,20 +923,29 @@ function ImportDialog({
                 {prompt && (
                   <>
                     <textarea
+                      ref={promptField}
                       aria-label="Generated authoring prompt"
                       rows={8}
                       value={prompt}
                       readOnly
                     />
                     <button
-                      onClick={() =>
-                        void navigator.clipboard
-                          .writeText(prompt)
-                          .catch((e) => setErrors([message(e)]))
-                      }
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(prompt);
+                          setCopyStatus("Copied");
+                        } catch {
+                          promptField.current?.focus();
+                          promptField.current?.select();
+                          setCopyStatus(
+                            "Prompt selected. Use ⌘C or Ctrl+C to copy.",
+                          );
+                        }
+                      }}
                     >
                       Copy prompt
                     </button>
+                    <span role="status">{copyStatus}</span>
                   </>
                 )}
               </details>
@@ -845,7 +957,7 @@ function ImportDialog({
                     onClick={() =>
                       void api("/schema")
                         .then((schema) =>
-                          download("forgepad-question-schema.json", schema),
+                          download("bitready-question-schema.json", schema),
                         )
                         .catch((e) => setErrors([message(e)]))
                     }
@@ -938,6 +1050,20 @@ function ImportDialog({
                     {preview.question?.title ?? "Question package"}
                   </strong>
                   <p>{preview.question?.description}</p>
+                  {Object.entries(preview.question?.starter_files ?? {}).map(
+                    ([name, code]) => (
+                      <details key={name}>
+                        <summary>Starter · {name}</summary>
+                        <pre className="authoring-preview-text">{code}</pre>
+                      </details>
+                    ),
+                  )}
+                  {preview.question?.test_config && (
+                    <p>
+                      {preview.question.test_config.tests.length} public tests ·
+                      Reference passed
+                    </p>
+                  )}
                   {!!preview.question?.prompt && (
                     <details>
                       <summary>Read the full question</summary>

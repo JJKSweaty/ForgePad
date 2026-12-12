@@ -300,3 +300,11 @@
     row-gap: 9px;
   }
 }
+.instrument-import .import-examples {
+  margin: 8px 0 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.instrument-import .import-examples button { min-height: 28px; }
+.instrument-import .validation-preview details { margin-block: 7px; cursor: pointer; }

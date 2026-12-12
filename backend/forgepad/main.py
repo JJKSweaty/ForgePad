@@ -432,13 +432,13 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None, *
         except ValidationError as error:
             return {
                 "valid": False,
-                "errors": [f"{'.'.join(map(str, item['loc']))}: {item['msg']}" for item in error.errors()],
+                "errors": [f"{'.'.join(map(str, item['loc'])) or 'question'}: {item['msg']}" for item in error.errors()],
             }
         latest = store().question(question["id"])
         if latest and latest["version"] >= question["version"]:
             return {
                 "valid": False,
-                "errors": ["Question ID exists. Publish a strictly higher version, or choose a new ID."],
+                "errors": ["id / version: Question ID exists. Publish a strictly higher version, or choose a new ID."],
             }
         errors = authoring_errors(question)
         if errors:

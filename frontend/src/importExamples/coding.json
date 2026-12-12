@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0",
+  "version": 1,
+  "difficulty": "beginner",
+  "duration_minutes": 15,
+  "source": {
+    "name": "BitReady authoring examples",
+    "url": "",
+    "license": "CC0-1.0"
+  },
+  "id": "sample-sensor-cap",
+  "title": "Cap a sensor sample",
+  "description": "Clamp a single unsigned sensor reading to a fixed maximum.",
+  "type": "coding",
+  "topics": [
+    "C",
+    "unsigned arithmetic"
+  ],
+  "language": "c",
+  "prompt": "Implement uint8_t limit_sample(uint8_t value) in sensor.c. Return the original reading for values from 0 through 200 inclusive and 200 for every larger reading through 255. Keep the declaration in sensor.h unchanged.",
+  "constraints": [
+    "No main, printing, allocation or global state. All input bytes are valid."
+  ],
+  "starter_files": {
+    "sensor.c": "#include \"sensor.h\"\n\nuint8_t limit_sample(uint8_t value) {\n    /* TODO: implement the specified cap. */\n    (void)value;\n    return 0;\n}\n",
+    "sensor.h": "#ifndef SENSOR_H\n#define SENSOR_H\n#include <stdint.h>\nuint8_t limit_sample(uint8_t value);\n#endif\n"
+  },
+  "reference_solution": {
+    "sensor.c": "#include \"sensor.h\"\n\nuint8_t limit_sample(uint8_t value) {\n    return value > 200u ? 200u : value;\n}\n",
+    "sensor.h": "#ifndef SENSOR_H\n#define SENSOR_H\n#include <stdint.h>\nuint8_t limit_sample(uint8_t value);\n#endif\n"
+  },
+  "test_config": {
+    "mode": "fixture",
+    "compiler": "gcc",
+    "sanitizers": true,
+    "timeout_seconds": 2,
+    "tests": [
+      {
+        "id": "sample_42",
+        "name": "Ordinary sample",
+        "visibility": "public",
+        "category": "normal",
+        "stdin": "",
+        "expected_stdout": "42\n",
+        "fixture": "#include \"sensor.h\"\n#include <stdio.h>\nint main(void) {\n    printf(\"%u\\n\", (unsigned)limit_sample(42u));\n    return 0;\n}\n"
+      },
+      {
+        "id": "sample_160",
+        "name": "Above the signed limit",
+        "visibility": "public",
+        "category": "normal",
+        "stdin": "",
+        "expected_stdout": "160\n",
+        "fixture": "#include \"sensor.h\"\n#include <stdio.h>\nint main(void) {\n    printf(\"%u\\n\", (unsigned)limit_sample(160u));\n    return 0;\n}\n"
+      },
+      {
+        "id": "sample_0",
+        "name": "Minimum",
+        "visibility": "public",
+        "category": "boundary",
+        "stdin": "",
+        "expected_stdout": "0\n",
+        "fixture": "#include \"sensor.h\"\n#include <stdio.h>\nint main(void) {\n    printf(\"%u\\n\", (unsigned)limit_sample(0u));\n    return 0;\n}\n"
+      },
+      {
+        "id": "sample_1",
+        "name": "Just above minimum",
+        "visibility": "public",
+        "category": "boundary",
+        "stdin": "",
+        "expected_stdout": "1\n",
+        "fixture": "#include \"sensor.h\"\n#include <stdio.h>\nint main(void) {\n    printf(\"%u\\n\", (unsigned)limit_sample(1u));\n    return 0;\n}\n"
+      },
+      {
+        "id": "sample_199",
+        "name": "Below cap",
+        "visibility": "public",
+        "category": "boundary",
+        "stdin": "",
+        "expected_stdout": "199\n",
+        "fixture": "#include \"sensor.h\"\n#include <stdio.h>\nint main(void) {\n    printf(\"%u\\n\", (unsigned)limit_sample(199u));\n    return 0;\n}\n"
+      },
+      {
+        "id": "sample_200",
+        "name": "At cap",
+        "visibility": "public",
+        "category": "boundary",
+        "stdin": "",
+        "expected_stdout": "200\n",
+        "fixture": "#include \"sensor.h\"\n#include <stdio.h>\nint main(void) {\n    printf(\"%u\\n\", (unsigned)limit_sample(200u));\n    return 0;\n}\n"
+      },
+      {
+        "id": "sample_201",
+        "name": "Above cap",
+        "visibility": "public",
+        "category": "boundary",
+        "stdin": "",
+        "expected_stdout": "200\n",
+        "fixture": "#include \"sensor.h\"\n#include <stdio.h>\nint main(void) {\n    printf(\"%u\\n\", (unsigned)limit_sample(201u));\n    return 0;\n}\n"
+      },
+      {
+        "id": "sample_255",
+        "name": "Maximum",
+        "visibility": "public",
+        "category": "boundary",
+        "stdin": "",
+        "expected_stdout": "200\n",
+        "fixture": "#include \"sensor.h\"\n#include <stdio.h>\nint main(void) {\n    printf(\"%u\\n\", (unsigned)limit_sample(255u));\n    return 0;\n}\n"
+      }
+    ]
+  },
+  "rubric": [
+    "60: Correct for all byte values.",
+    "25: Keep the specified public API and avoid signed truncation.",
+    "15: Explain behavior at the cap."
+  ],
+  "follow_ups": [
+    "How would a runtime-configurable cap affect the signature?",
+    "How would you check all possible input values?",
+    "Why might a signed temporary change the result?"
+  ],
+  "hints": [
+    "Try adjacent values on either side of the cap."
+  ],
+  "solution_notes": "Compare the byte with the limit, preserving the smaller operand. This never increases the reading. A signed temporary fails for high samples; a wrong threshold fails adjacent to the cap. Host tests check values, not hardware timing.\nsample_42: Ordinary sample. 42 is at most 200, so return 42.\nsample_160: Above the signed limit. 160 is at most 200, so return 160.\nsample_0: Minimum. 0 is at most 200, so return 0.\nsample_1: Just above minimum. 1 is at most 200, so return 1.\nsample_199: Below cap. 199 is at most 200, so return 199.\nsample_200: At cap. 200 is at most 200, so return 200.\nsample_201: Above cap. 201 exceeds 200, so the result is 200.\nsample_255: Maximum. 255 exceeds 200, so the result is 200.",
+  "time_complexity": "O(1)",
+  "space_complexity": "O(1)"
+}

@@ -104,8 +104,12 @@ class Question(StrictModel):
         if self.type in {"theory", "design"} and self.test_config:
             raise ValueError("Theory and design questions use rubric criteria, not executable tests")
         if self.test_config:
-            if self.language == "independent" or not self.reference_solution or not self.starter_files:
-                raise ValueError("Executable questions require C/C++, starter files, and reference solution")
+            if not self.starter_files:
+                raise ValueError("starter_files: provide solution.c or solution.cpp with an editable function stub")
+            if self.language == "independent":
+                raise ValueError("language: executable questions require c or cpp")
+            if not self.reference_solution:
+                raise ValueError("reference_solution: provide a complete source file map")
             if not any(name.endswith((".c", ".cpp", ".cc")) for name in self.reference_solution):
                 raise ValueError("Reference solution requires a compilable source file")
         return self
@@ -132,17 +136,39 @@ def practice_question(question: dict) -> dict:
     return result
 
 
+def starter_errors(package: dict) -> list[str]:
+    """Check new imports only. Never run a package to inspect its candidate files."""
+    if package.get("type") != "coding" and not package.get("test_config"):
+        return []
+    cpp = package.get("language") == "cpp"
+    suffixes = (".cpp", ".cc") if cpp else (".c",)
+    example = "solution.cpp" if cpp else "solution.c"
+    starters = package.get("starter_files")
+    if not isinstance(starters, dict):
+        return [f"starter_files: provide a file map with an editable {example} function body."]
+    sources = {k: v for k, v in starters.items() if k.endswith(suffixes) and isinstance(v, str)}
+    if not sources:
+        return [f"starter_files: include {example} with the exact function signature and stub body, not just a header."]
+    # The real runner verifies the reference. This intentionally is not a C/C++ parser.
+    bodies = [re.sub(r"/\*.*?\*/|//[^\n]*", "", v, flags=re.S) for v in sources.values()]
+    if not any("{" in body and "}" in body for body in bodies):
+        return [f"starter_files.{next(iter(sources))}: include the editable function body, not just a declaration or TODO comment."]
+    if starters == package.get("reference_solution"):
+        return ["starter_files: replace the complete reference with a non-solving stub; keep the answer in reference_solution."]
+    return []
+
+
 def authoring_errors(question: dict) -> list[str]:
     """New packages meet the complete interview contract; legacy seeds remain readable."""
-    errors = []
+    errors = starter_errors(question)
     if not question.get("hints"):
-        errors.append("Provide at least one technically useful hint")
+        errors.append("hints: provide at least one technically useful hint")
     if len(question.get("follow_ups", [])) != 3:
-        errors.append("Provide exactly three technical interview follow-ups")
+        errors.append("follow_ups: provide exactly three technical interview follow-ups")
     if question.get("test_config"):
         tests = question["test_config"]["tests"]
         if not 8 <= len(tests) <= 30:
-            errors.append("Executable packages require 8–30 distinct visible tests")
+            errors.append("test_config.tests: executable packages require 8–30 distinct visible tests")
         if any(t["visibility"] != "public" for t in tests):
             errors.append('Every test must be visible: use visibility="public"')
         if sum(t["category"] == "normal" for t in tests) < 2 or sum(t["category"] == "boundary" for t in tests) < 3:
