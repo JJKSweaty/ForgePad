@@ -7,7 +7,13 @@
   color: var(--muted);
 }
 .primary {
-  color: var(--on-accent);
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--on-action);
+}
+.primary:hover:not(:disabled) {
+  background: var(--action-hover);
+  border-color: var(--action-hover);
 }
 .badge.success,
 .success-text {

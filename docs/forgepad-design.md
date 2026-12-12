@@ -1,6 +1,6 @@
 # BitReady · A desk for firmware practice
 
-The question is the home screen. The next exercise takes the headline, not a score or a welcome message. The adjacent trace is drawn from the selected roadmap: a contact for each exercise, a ring for the current one and teal for completed work. Counts remain readable as text and a progress bar. Compact screens drop the trace rather than shrink the type.
+The question is the home screen. The next exercise takes the headline, not a score or a welcome message. The adjacent trace is drawn from the selected roadmap: a contact for each exercise, a ring for the current one and ink blue for completed work. Counts remain readable as text and a progress bar. Compact screens drop the trace rather than shrink the type.
 
 ## Reference decisions
 
@@ -9,7 +9,7 @@ The question is the home screen. The next exercise takes the headline, not a sco
 - [Zed’s project panel](https://zed.dev/docs/project-panel): separate the persistent index from the object being edited. The question library has an independent filter rail, roadmaps have an ordered chapter index and the editor keeps its file tabs within Source.
 - [Warp’s blocks](https://docs.warp.dev/terminal/blocks/): keep a run and its output visually related. The lower workbench owns test results and execution controls; the problem and the solution keep their own reading positions.
 
-No reference assets or page layouts are embedded. The pulse mark and roadmap trace are native SVG. Flat ink and paper surfaces, slate and sage action colors, system text fonts and monospaced metadata work without external font downloads. Error, review and success states keep distinct labels and colors.
+No reference assets or page layouts are embedded. The pulse mark and roadmap trace are native SVG. Flat ink and paper surfaces, monochrome primary actions and ink-blue focus and selection, system text fonts and monospaced metadata work without external font downloads. Error, review and success states keep distinct labels and colors.
 
 ## Daily editing
 

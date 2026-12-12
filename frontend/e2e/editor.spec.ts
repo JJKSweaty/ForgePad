@@ -107,6 +107,20 @@ test("Practice is compact, uses readable neutral surfaces, and closes from the u
         }),
       )
       .toBeGreaterThanOrEqual(4.5);
+    await expect
+      .poll(() => page.locator(".library-page button.primary").first().evaluate((button) => {
+        const [r, g, b] = getComputedStyle(button)
+          .backgroundColor.match(/[0-9.]+/g)!.slice(0, 3).map(Number);
+        return Math.max(r, g, b) - Math.min(r, g, b);
+      }))
+      .toBe(0);
+    const inkBlue = await page.evaluate(() => {
+      const [r, g, b] = getComputedStyle(document.documentElement)
+        .getPropertyValue("--accent").trim().slice(1).match(/.{2}/g)!
+        .map((channel) => parseInt(channel, 16));
+      return b > g && g > r && b - r <= 55;
+    });
+    expect(inkBlue).toBe(true);
     await page.screenshot({
       path: testInfo.outputPath(`practice-${theme}.png`),
       fullPage: true,

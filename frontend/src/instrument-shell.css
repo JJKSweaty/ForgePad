@@ -150,14 +150,15 @@
   gap: 8px;
 }
 .app .primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--on-action);
   box-shadow: none;
   border-radius: 6px;
 }
 .app .primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent), var(--text) 12%);
+  background: var(--action-hover);
+  border-color: var(--action-hover);
 }
 .app .practice-hub-header {
   background: var(--bg);

@@ -1,5 +1,10 @@
 # BitReady release notes
 
+## 0.3.14 — 2026-12-12
+
+### Improved
+- Primary actions now use grayscale, with quiet ink-blue for focus, selection and the app mark.
+
 ## 0.3.13 — 2026-12-12
 
 ### Improved
