@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./ownedInterview";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -480,21 +481,35 @@ test("short session replaces stale filters, then opens a matching question", asy
 
 test("a timed roadmap interview starts on the selected path", async ({
   page,
+  startInterview,
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Practice", exact: true }).click();
   await page.getByRole("button", { name: "Roadmaps", exact: true }).click();
-  const start = page.waitForResponse(
-    (r) =>
-      r.url().endsWith("/api/interviews") && r.request().method() === "POST",
+  const session = await startInterview(
+    page.getByRole("button", { name: "30-minute interview" }),
   );
-  await page.getByRole("button", { name: "30-minute interview" }).click();
-  const response = await start;
-  expect(response.ok()).toBe(true);
+  expect(session.duration_minutes).toBe(30);
   await expect(
     page.getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Resume", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Finish session", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Finish session", exact: true })
+    .click();
+  await expect
+    .poll(async () => {
+      const saved = await page.request.get("/api/interviews/" + session.id);
+      return (await saved.json()).state;
+    })
+    .toBe("COMPLETE");
 });
 
 test("switching response sections restores the caret and keeps both answers", async ({
@@ -508,7 +523,7 @@ test("switching response sections restores the caret and keeps both answers", as
   await page.getByLabel("Question type").selectOption("theory");
   await page
     .locator(".library-row")
-    .first()
+    .filter({ hasText: "A volatile counter shared with an ISR" })
     .locator(".row-open-target")
     .click();
   const response = page.getByRole("textbox", { name: "Written response" });
@@ -516,6 +531,7 @@ test("switching response sections restores the caret and keeps both answers", as
   await response.press("ArrowLeft");
   await page.getByRole("button", { name: /2\. Example/ }).click();
   await expect(response).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("Timer");
   await page.getByRole("button", { name: /1\. Explanation/ }).click();
   await expect(response).toBeFocused();
@@ -523,4 +539,10 @@ test("switching response sections restores the caret and keeps both answers", as
   await expect(response).toHaveValue("AB-C");
   await page.getByRole("button", { name: /2\. Example/ }).click();
   await expect(response).toHaveValue("Timer");
+  await expect
+    .poll(async () => {
+      const saved = await page.request.get("/api/drafts/volatile-atomicity");
+      return (await saved.json()).written_workspace?.sections;
+    })
+    .toMatchObject({ explanation: "AB-C", example: "Timer" });
 });

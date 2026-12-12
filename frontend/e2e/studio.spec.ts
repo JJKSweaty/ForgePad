@@ -1,4 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { expect } from "@playwright/test";
+import { test } from "./ownedInterview";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
@@ -343,13 +345,14 @@ test("coding results resize and short windows swap results with the editor", asy
 
 test("embedded interview workspaces keep timer, actions, restrictions and graph replay", async ({
   page,
+  startInterview,
 }, testInfo) => {
   // The native QA service is shared across tests. Give this session its own
   // question so an earlier design test's saved diagram cannot seed its draft.
   const question = JSON.parse(
     readFileSync(new URL("../../questions/sensor-pipeline.json", import.meta.url), "utf8"),
   );
-  question.id = "qa-studio-interview";
+  question.id = "qa-studio-interview-" + randomUUID();
   question.follow_ups.push("How would you validate the maximum queue depth?");
   const validation = await page.request.post("/api/imports/validate", {
     data: { question },
@@ -373,9 +376,10 @@ test("embedded interview workspaces keep timer, actions, restrictions and graph 
   await page
     .getByRole("combobox", { name: "Question", exact: true })
     .selectOption(question.id);
-  await page
-    .getByRole("button", { name: "Start session", exact: true })
-    .click();
+  const session = await startInterview(
+    page.getByRole("button", { name: "Start session", exact: true }),
+  );
+  expect(session.question_id).toBe(question.id);
   await page
     .getByRole("tablist", { name: "Interview workspace" })
     .getByRole("tab", { name: "Design studio", exact: true })
@@ -450,6 +454,10 @@ test("embedded interview workspaces keep timer, actions, restrictions and graph 
       .getByRole("region", { name: "Submitted architecture diagram" })
       .locator(".react-flow__node"),
   ).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Submitted written workspace" }))
+    .toContainText("Keep capture bounded.");
+  await expect(page.getByRole("region", { name: "Submitted architecture diagram" }))
+    .toContainText("Sample queue");
 });
 
 test("failed section autosave retains local recovery and restores it after reload", async ({
