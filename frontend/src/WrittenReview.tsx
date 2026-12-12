@@ -6,7 +6,7 @@ export function WrittenReview({ workspace }: { workspace: WrittenWorkspace }) {
   if (workspace.schema_version !== 1 || !outlines[workspace.mode])
     return (
       <p>
-        This saved workspace requires a newer ForgePad. Its original data is
+        This saved workspace requires a newer Signal Reps. Its original data is
         included in the export.
       </p>
     );

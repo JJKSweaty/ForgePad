@@ -150,7 +150,7 @@ export default function VoiceInput({
         setStatus("idle");
         setError(
           permission
-            ? "Microphone access is blocked. Allow ForgePad in macOS System Settings → Privacy & Security → Microphone. In a browser, also allow the microphone for this site, then retry."
+            ? "Microphone access is blocked. Allow Signal Reps in macOS System Settings → Privacy & Security → Microphone. In a browser, also allow the microphone for this site, then retry."
             : message(e),
         );
       }

@@ -100,7 +100,7 @@ export function CommandPalette({
               returnFocus.current.focus({ preventScroll: true });
           }}
         >
-          <Dialog.Title className="sr-only">Search ForgePad</Dialog.Title>
+          <Dialog.Title className="sr-only">Search Signal Reps</Dialog.Title>
           <Dialog.Description className="sr-only" id="command-description">
             Search questions and workspace pages. Use arrow keys to choose and
             Enter to open.

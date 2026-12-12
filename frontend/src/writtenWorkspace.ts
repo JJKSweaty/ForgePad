@@ -132,7 +132,7 @@ export function normalizeDraft(question: Question, draft: Draft): Draft {
     !supportedWorkspace(draft.written_workspace, question)
   )
     throw new Error(
-      "This draft uses an unsupported written workspace format. Export it before opening it in a newer ForgePad.",
+      "This draft uses an unsupported written workspace format. Export it before opening it in a newer Signal Reps.",
     );
   const workspace =
     draft.written_workspace ?? createWorkspace(question, draft.answer ?? "");

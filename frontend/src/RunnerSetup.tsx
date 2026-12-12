@@ -50,7 +50,7 @@ export default function RunnerSetup({
     <section className="settings-section" aria-label="Coding runner">
       <h2>Coding runner</h2>
       <p>
-        ForgePad reconnects automatically when you run code. First-time setup
+        Signal Reps reconnects automatically when you run code. First-time setup
         needs Docker Desktop, or Docker and Colima.
       </p>
       <button
@@ -102,7 +102,7 @@ export default function RunnerSetup({
             onChange={(e) =>
               onConfig({ ...config, scratch_directory: e.target.value })
             }
-            placeholder="Managed by ForgePad"
+            placeholder="Managed by Signal Reps"
           />
         </label>
         <button disabled={busy} onClick={() => void verify(false)}>

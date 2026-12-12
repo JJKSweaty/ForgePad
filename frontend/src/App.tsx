@@ -420,18 +420,22 @@ export default function App() {
             <button
               className="brand"
               onClick={() => navigate("dashboard")}
-              aria-label="ForgePad dashboard"
+              aria-label="Signal Reps dashboard"
             >
               <svg
                 width="25"
                 height="25"
                 viewBox="0 0 32 32"
-                fill="currentColor"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 aria-hidden="true"
               >
-                <path d="M3 4h27l-5 6H3zm0 9h19l-5 6H3zm0 9h11l-6 7H3z" />
+                <path d="M2 17h5l4-12 7 22 4-14 3 4h5" />
               </svg>
-              <span>ForgePad</span>
+              <span>Signal Reps</span>
             </button>
             <ChevronRight size={13} />
             <strong>{title}</strong>
