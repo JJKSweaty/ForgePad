@@ -18,7 +18,8 @@ def environment(monkeypatch, tmp_path):
 
     def command(*args, **kwargs):
         calls.append(args)
-        return CompletedProcess(args, 0, stdout="default\n", stderr="")
+        output = "trixie-asan-v1" if args[:3] == ("docker", "image", "inspect") else "default"
+        return CompletedProcess(args, 0, stdout=output + "\n", stderr="")
 
     monkeypatch.setattr(runtime, "command", command)
     return calls
@@ -97,3 +98,36 @@ def test_timed_out_runtime_command_cleans_up_descendants():
             timeout=1,
         )
     assert time.monotonic() - started < 4
+
+
+def test_old_default_image_requires_explicit_repair(environment, monkeypatch, tmp_path):
+    runner = Mock(image="forgepad-runner:local", availability=Mock(return_value={"available": True}))
+    preflight = Mock(return_value={"status": "passed"})
+    monkeypatch.setenv("FORGEPAD_RUNNER_RECIPE", str(tmp_path))
+    (tmp_path / "Dockerfile").write_text("FROM scratch")
+    original = runtime.command
+
+    def old_image(*args, **kwargs):
+        result = original(*args, **kwargs)
+        if args[:3] == ("docker", "image", "inspect") and not any(
+            c[:2] == ("docker", "build") for c in environment
+        ):
+            result.stdout = "<no value>"
+        return result
+
+    monkeypatch.setattr(runtime, "command", old_image)
+    with pytest.raises(ValueError, match="Compiler update required"):
+        runtime.prepare(runner, preflight)
+    preflight.assert_not_called()
+    assert not any(c[:2] == ("docker", "build") for c in environment)
+    assert runtime.prepare(runner, preflight, setup=True)["available"]
+    assert runtime.prepare(runner, preflight)["available"]
+    assert [c for c in environment if c[:2] == ("docker", "build")] == [
+        ("docker", "build", "-t", runner.image, str(tmp_path))
+    ]
+
+
+def test_repair_keeps_existing_custom_image(environment):
+    runner = Mock(image="custom:local", availability=Mock(return_value={"available": True}))
+    assert runtime.prepare(runner, Mock(return_value={"status": "passed"}), setup=True)["available"]
+    assert not any(c[:2] in (("docker", "image"), ("docker", "build")) for c in environment)

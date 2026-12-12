@@ -58,9 +58,33 @@ def prepare(runner, preflight, *, setup: bool = False) -> dict:
         if built.returncode:
             raise ValueError("Compiler download failed. Check your internet connection and try again.")
 
+    def image_ready():
+        if not runner.availability()["available"]:
+            return False
+        # Only BitReady's default tag follows the bundled recipe. Leave custom images alone.
+        if runner.image != "forgepad-runner:local":
+            return True
+        label = command(
+            "docker",
+            "image",
+            "inspect",
+            "--format",
+            '{{with .Config.Labels}}{{index . "dev.bitready.toolchain"}}{{end}}',
+            runner.image,
+        )
+        if label.returncode:
+            raise ValueError("Could not check the compiler image. Restart Docker and try Repair runner.")
+        if label.stdout.strip() == "trixie-asan-v1":
+            return True
+        if not setup:
+            raise ValueError(
+                "Compiler update required. Open Settings → Workspace & data and choose Set up / repair runner."
+            )
+        return False
+
     for context in candidates:
         os.environ["DOCKER_CONTEXT"] = context
-        if not runner.availability()["available"]:
+        if not image_ready():
             if setup and command("docker", "info", "--format", "{{.ServerVersion}}").returncode == 0:
                 build_image()
             else:
@@ -100,9 +124,9 @@ def prepare(runner, preflight, *, setup: bool = False) -> dict:
                 raise ValueError(
                     "The BitReady compiler VM could not start. Check Colima and try Repair runner."
                 )
-        if setup and not runner.availability()["available"]:
+        if setup and not image_ready():
             build_image()
-        if runner.availability()["available"] and preflight()["status"] == "passed":
+        if image_ready() and preflight()["status"] == "passed":
             return {
                 "available": True,
                 "detail": "Compiler verified",

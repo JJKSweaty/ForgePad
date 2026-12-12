@@ -1,5 +1,13 @@
 # BitReady release notes
 
+## 0.3.17 — 2026-12-12
+
+### Improved
+- Refresh the local compiler with Set up / repair runner in Settings → Workspace & data.
+
+### Fixed
+- Prevent intermittent crashes when running sanitizer-enabled C and C++ exercises on Linux. BitReady now detects outdated default runner images before practice.
+
 ## 0.3.16 — 2026-12-12
 
 ### Improved
