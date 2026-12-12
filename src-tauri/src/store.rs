@@ -25,7 +25,7 @@ impl Store {
             .truncate(false)
             .mode(0o600)
             .open(directory.join("service.lock"))?;
-        lock.try_lock_exclusive().context("Signal Reps already owns this workspace. Use the running application instead of starting a second service.")?;
+        lock.try_lock_exclusive().context("BitReady already owns this workspace. Use the running application instead of starting a second service.")?;
         let db = Connection::open(directory.join("forgepad.sqlite3"))?;
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.execute_batch(
@@ -33,7 +33,7 @@ impl Store {
         )?;
         let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         if version > 6 {
-            bail!("Workspace was created by a newer Signal Reps version");
+            bail!("Workspace was created by a newer BitReady version");
         }
         // Compatible with the web edition's v2 database, with native-only records in a separate migration.
         db.execute_batch("BEGIN IMMEDIATE;

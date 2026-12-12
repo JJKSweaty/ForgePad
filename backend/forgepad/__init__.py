@@ -1,1 +1,1 @@
-"""Signal Reps local application."""
+"""BitReady local application."""

@@ -105,7 +105,7 @@ pub fn tools() -> Vec<Value> {
         tool("forgepad_list_roadmaps","List local preparation roadmaps.",none.clone(),true),
         tool("forgepad_get_roadmap_progress","Retrieve deterministic solved/mastered counts and active topics. Self-reported theory confidence is separate from test correctness.",roadmap.clone(),true),
         tool("forgepad_get_next_question","Select a question using roadmap order and due reviews. Returns candidate-safe metadata.",roadmap,true),
-        tool("forgepad_open_question","Open an existing question in Signal Reps; no protected grading material is returned.",question.clone(),false),
+        tool("forgepad_open_question","Open an existing question in BitReady; no protected grading material is returned.",question.clone(),false),
         tool("forgepad_start_practice","Start a real practice session. Fails if another session is active.",practice.clone(),false),
         tool("forgepad_start_mock_interview","Start a timed strict interview. Do not offer hints or solutions.",practice,false),
         tool("forgepad_get_active_session","Retrieve fresh active-session metadata and remaining time, excluding transcript and code.",none.clone(),true),
@@ -149,7 +149,7 @@ pub async fn rpc(service: Arc<Service>, request: Value) -> Option<Value> {
     }
     let id = id?;
     if !*service.mcp_enabled.lock().unwrap() {
-        return Some(error(id,-32001,"Signal Reps access is disconnected. Enable HeyClicky in Signal Reps Settings → Integrations."));
+        return Some(error(id,-32001,"BitReady access is disconnected. Enable HeyClicky in BitReady Settings → Integrations."));
     }
     let method = request["method"].as_str().unwrap();
     let result = match method {
@@ -165,7 +165,7 @@ pub async fn rpc(service: Arc<Service>, request: Value) -> Option<Value> {
                 ));
             }
             let requested = request["params"]["protocolVersion"].as_str().unwrap();
-            json!({"protocolVersion":if ["2025-11-25","2025-06-18","2025-03-26","2024-11-05"].contains(&requested){requested}else{"2025-11-25"},"capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"ForgePad","version":env!("CARGO_PKG_VERSION")},"instructions":"Signal Reps owns progress and grading. Retrieve fresh state, require stable target IDs and report success only after backend confirmation. Protected grading material is unavailable. Publishing and deletion require the Signal Reps UI."})
+            json!({"protocolVersion":if ["2025-11-25","2025-06-18","2025-03-26","2024-11-05"].contains(&requested){requested}else{"2025-11-25"},"capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"ForgePad","version":env!("CARGO_PKG_VERSION")},"instructions":"BitReady owns progress and grading. Retrieve fresh state, require stable target IDs and report success only after backend confirmation. Protected grading material is unavailable. Publishing and deletion require the BitReady UI."})
         }
         "ping" => json!({}),
         "tools/list" => json!({"tools":tools()}),

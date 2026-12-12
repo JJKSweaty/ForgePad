@@ -17,7 +17,7 @@ def sign(bundle, identity="-"):
     bundle = Path(bundle).resolve(strict=True)
     worker = bundle / "Contents/MacOS/forgepad-worker"
     if not worker.is_file() or not (bundle / "Contents/Info.plist").is_file():
-        raise ValueError("Choose the built Signal Reps.app containing its compiler worker")
+        raise ValueError("Choose the built BitReady.app containing its compiler worker")
     with tempfile.TemporaryDirectory(prefix="forgepad-worker-sign-") as directory:
         entitlements = Path(directory) / "worker.plist"
         entitlements.write_bytes(plistlib.dumps({"com.apple.security.cs.disable-library-validation": True}))
@@ -73,6 +73,6 @@ def sign(bundle, identity="-"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--bundle", type=Path, default=ROOT / "src-tauri/target/release/bundle/macos/Signal Reps.app"
+        "--bundle", type=Path, default=ROOT / "src-tauri/target/release/bundle/macos/BitReady.app"
     )
     sign(parser.parse_args().bundle)

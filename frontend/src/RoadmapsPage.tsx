@@ -38,7 +38,7 @@ export function DesktopFeature() {
     <div className="page">
       <div className="empty">
         <Route size={30} />
-        <h2>Open the Signal Reps desktop app</h2>
+        <h2>Open the BitReady desktop app</h2>
         <p>
           This workflow uses the native Rust service and your local workspace.
         </p>

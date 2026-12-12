@@ -147,7 +147,7 @@ pub fn deep_link(value: &str) -> Result<Value> {
         || u.query().is_some()
         || u.fragment().is_some()
     {
-        bail!("Invalid Signal Reps deep link");
+        bail!("Invalid BitReady deep link");
     }
     let action = u.host_str().unwrap_or("app");
     if ![
@@ -160,7 +160,7 @@ pub fn deep_link(value: &str) -> Result<Value> {
     ]
     .contains(&action)
     {
-        bail!("Unsupported Signal Reps action");
+        bail!("Unsupported BitReady action");
     }
     let target = u.path().trim_start_matches('/');
     if (action == "app" && !target.is_empty())

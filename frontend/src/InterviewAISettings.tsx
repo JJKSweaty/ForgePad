@@ -258,7 +258,7 @@ export function SpeechModels({
             FluidAudio
           </a>{" "}
           supports Parakeet Ultra on Apple Silicon. Install and download models
-          through your speech engine; Signal Reps only lists models the engine
+          through your speech engine; BitReady only lists models the engine
           reports.
         </p>
       </details>

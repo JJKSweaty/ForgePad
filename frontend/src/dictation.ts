@@ -68,7 +68,7 @@ type Callbacks = {
 export async function startDictation(callbacks: Callbacks) {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode)
     throw new Error(
-      "Live dictation is unavailable in this browser. Open Signal Reps desktop or use a browser with microphone and AudioWorklet support.",
+      "Live dictation is unavailable in this browser. Open BitReady desktop or use a browser with microphone and AudioWorklet support.",
     );
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {

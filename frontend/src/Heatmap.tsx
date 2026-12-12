@@ -220,7 +220,7 @@ export function Heatmap({
         <EmptyState
           compact
           title="GitHub is not connected"
-          description="Connect a read-only account to view contributions. Your Signal Reps practice is recorded separately."
+          description="Connect a read-only account to view contributions. Your BitReady practice is recorded separately."
           action={
             <button className="secondary" onClick={onSettings}>
               <Github size={15} />

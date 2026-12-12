@@ -61,7 +61,7 @@ def main():
             raise ValueError("Unknown worker operation")
         print(json.dumps(result, separators=(",", ":")))
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
-        print(f"Signal Reps worker: {type(error).__name__}: {error}", file=sys.stderr)
+        print(f"BitReady worker: {type(error).__name__}: {error}", file=sys.stderr)
         print(
             json.dumps(
                 {

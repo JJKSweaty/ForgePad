@@ -1,15 +1,15 @@
-# Signal Reps release notes
+# BitReady release notes
 
 ## 0.3.13 — 2026-12-12
 
 ### Improved
-- Signal Reps brings a slate and sage interface, a new pulse icon, and a matching macOS window and application name. Existing local data, deep links and helper tools keep their original identifiers.
+- BitReady brings a slate and sage interface, a new pulse icon, and a matching macOS window and application name. Existing local data, deep links and helper tools keep their original identifiers.
 - Focus the code editor from compact results with Option/Alt + Shift + E. Run and Submit now explain their different effects on progress.
 - Start from a prompt in the question composer. Unsubmitted input recovers on this device, and staged questions can be reviewed before publication.
 
 ### Fixed
 - Switching written response sections now returns to your selection and scroll position. Keep more vertical space in the editor by placing save state next to the question metadata.
-- Prevent a downgrade when an existing ForgePad installation is newer and preserve that application when installing Signal Reps.
+- Prevent a downgrade when an existing ForgePad installation is newer and preserve that application when installing BitReady.
 
 ## 0.3.12 — 2026-12-12
 

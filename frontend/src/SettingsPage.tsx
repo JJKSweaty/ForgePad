@@ -157,8 +157,8 @@ export function SettingsPage({
     <div className="page settings-page">
       <PageHeader
         title="Settings"
-        description="Make Signal Reps work the way you do."
-        action={<span className="settings-version">Signal Reps {appVersion}</span>}
+        description="Make BitReady work the way you do."
+        action={<span className="settings-version">BitReady {appVersion}</span>}
       />
       <div className="settings-layout">
         <nav className="settings-navigation" aria-label="Settings sections">
@@ -194,7 +194,7 @@ export function SettingsPage({
             <div className="settings-section">
               <h2>{sections.find(([id]) => id === section)?.[1]}</h2>
               <p>
-                Open the native Signal Reps app to configure this optional
+                Open the native BitReady app to configure this optional
                 integration. Your browser question library and practice history
                 remain available.
               </p>
@@ -306,7 +306,7 @@ export function SettingsPage({
                   <p className="privacy-note">
                     {mode === "interview"
                       ? "Press Speak your answer in practice, hints, or an interview to start local dictation. Stop releases the microphone. HeyClicky controls its microphone independently."
-                      : "Signal Reps does not capture in this mode. HeyClicky controls its own microphone independently."}
+                      : "BitReady does not capture in this mode. HeyClicky controls its own microphone independently."}
                   </p>
                   <label className="approval-check">
                     <input
@@ -488,7 +488,7 @@ export function SettingsPage({
                       <div className="settings-empty">
                         <strong>GitHub is not connected</strong>
                         <p>
-                          Signal Reps activity and GitHub contributions are
+                          BitReady activity and GitHub contributions are
                           separate datasets.
                         </p>
                       </div>
@@ -506,7 +506,7 @@ export function SettingsPage({
                       <p>
                         Use the minimum account access needed for a contribution
                         calendar. Repository write permissions are not required.
-                        Signal Reps only reads your account identity and
+                        BitReady only reads your account identity and
                         contribution dates/counts.
                       </p>
                       <button
@@ -675,7 +675,7 @@ export function SettingsPage({
                   <details>
                     <summary>Permissions</summary>
                     <p>
-                      Signal Reps grants the connected assistant access to public
+                      BitReady grants the connected assistant access to public
                       questions, your working drafts, public test runs, and
                       session controls. Reconnect the ForgePad connector in
                       HeyClicky after an update to refresh its tools.

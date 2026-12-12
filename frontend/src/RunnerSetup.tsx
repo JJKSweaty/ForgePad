@@ -50,7 +50,7 @@ export default function RunnerSetup({
     <section className="settings-section" aria-label="Coding runner">
       <h2>Coding runner</h2>
       <p>
-        Signal Reps reconnects automatically when you run code. First-time setup
+        BitReady reconnects automatically when you run code. First-time setup
         needs Docker Desktop, or Docker and Colima.
       </p>
       <button
@@ -102,7 +102,7 @@ export default function RunnerSetup({
             onChange={(e) =>
               onConfig({ ...config, scratch_directory: e.target.value })
             }
-            placeholder="Managed by Signal Reps"
+            placeholder="Managed by BitReady"
           />
         </label>
         <button disabled={busy} onClick={() => void verify(false)}>

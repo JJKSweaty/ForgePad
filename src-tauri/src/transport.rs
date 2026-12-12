@@ -109,7 +109,7 @@ async fn http_mcp(
         || state.service.http_url.lock().unwrap().as_deref()
             != Some(format!("http://{}/mcp", state.host).as_str())
     {
-        return (StatusCode::FORBIDDEN, "Signal Reps access was revoked").into_response();
+        return (StatusCode::FORBIDDEN, "BitReady access was revoked").into_response();
     }
     if headers.get("host").and_then(|v| v.to_str().ok()) != Some(state.host.as_str()) {
         return (StatusCode::FORBIDDEN, "Invalid Host header").into_response();

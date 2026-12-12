@@ -78,7 +78,7 @@ fn main() {
                 )
                 .await
                 {
-                    eprintln!("Signal Reps private service failed: {e}");
+                    eprintln!("BitReady private service failed: {e}");
                 }
             });
             let handle = app.handle().clone();
@@ -102,7 +102,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("Signal Reps could not start")
+        .expect("BitReady could not start")
         .run({
             let closing = Arc::new(AtomicBool::new(false));
             move |app, event| {

@@ -420,7 +420,7 @@ export default function App() {
             <button
               className="brand"
               onClick={() => navigate("dashboard")}
-              aria-label="Signal Reps dashboard"
+              aria-label="BitReady dashboard"
             >
               <svg
                 width="25"
@@ -435,7 +435,7 @@ export default function App() {
               >
                 <path d="M2 17h5l4-12 7 22 4-14 3 4h5" />
               </svg>
-              <span>Signal Reps</span>
+              <span>BitReady</span>
             </button>
             <ChevronRight size={13} />
             <strong>{title}</strong>

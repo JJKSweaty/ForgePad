@@ -39,10 +39,10 @@ def test_symlinked_bundles_are_not_removed_and_trash_names_do_not_collide(tmp_pa
     assert install.move_to_trash(replacement, trash) != moved
 
 
-def test_signal_reps_upgrade_retains_legacy_install_and_refuses_downgrade(tmp_path):
+def test_bitready_upgrade_retains_legacy_install_and_refuses_downgrade(tmp_path):
     import pytest
 
-    installed = tmp_path / "Signal Reps.app"
+    installed = tmp_path / "BitReady.app"
     old = bundle(tmp_path, "ForgePad.app", "0.3.12")
     install.check_installed_versions(installed, "0.3.13")
     renamed = bundle(tmp_path, "ForgePad Personal.app", "0.3.10")
@@ -50,7 +50,7 @@ def test_signal_reps_upgrade_retains_legacy_install_and_refuses_downgrade(tmp_pa
     assert old not in install.cleanup_candidates([tmp_path], installed, "0.3.13")
     with pytest.raises(ValueError, match="newer installed version"):
         install.check_installed_versions(installed, "0.3.11")
-    bundle(tmp_path, "Signal Reps.app", "0.3.14")
+    bundle(tmp_path, "BitReady.app", "0.3.14")
     with pytest.raises(ValueError, match="newer installed version"):
         install.check_installed_versions(installed, "0.3.13")
     assert old.is_dir()
@@ -62,7 +62,21 @@ def test_desktop_name_matches_signing_packaging_and_installation_paths():
     root = Path(__file__).resolve().parents[2]
     config = json.loads((root / "src-tauri/tauri.conf.json").read_text())
     assert config["identifier"] == install.BUNDLE_ID
-    assert config["productName"] == config["app"]["windows"][0]["title"] == "Signal Reps"
+    assert config["productName"] == config["app"]["windows"][0]["title"] == "BitReady"
     assert config["plugins"]["deep-link"]["desktop"]["schemes"] == ["forgepad"]
     for script in ("install_local.py", "sign_local_bundle.py", "package_release.py"):
         assert f'bundle/macos/{config["productName"]}.app' in (root / "scripts" / script).read_text()
+
+
+def test_bitready_keeps_workspace_and_helper_identity():
+    import json
+
+    root = Path(__file__).resolve().parents[2]
+    config = json.loads((root / "src-tauri/tauri.conf.json").read_text())
+    assert config["identifier"] == "dev.forgepad.desktop"
+    assert config["bundle"]["externalBin"] == [
+        "binaries/forgepad-mcp", "binaries/forgepad-worker", "binaries/forgepad-speech",
+    ]
+    assert 'join("Library/Application Support/ForgePad")' in (root / "src-tauri/src/lib.rs").read_text()
+    assert '<title>BitReady · Embedded practice</title>' in (root / "frontend/index.html").read_text()
+    assert 'BitReady_{value}_aarch64.dmg' in (root / "scripts/package_release.py").read_text()

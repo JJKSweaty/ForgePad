@@ -96,7 +96,7 @@ async fn request_reply(
         .timeout(std::time::Duration::from_secs(60))
         .build()?;
     let request = client.post(format!("{endpoint}/chat/completions"))
-            .bearer_auth(key).header("X-Title", "Signal Reps")
+            .bearer_auth(key).header("X-Title", "BitReady")
             .json(&json!({"model":model,"messages":[{"role":"system","content":system},{"role":"user","content":context.to_string()}],"max_tokens":600,"temperature":0.3}));
     let response = tokio::select! {
         r=request.send()=>r?,

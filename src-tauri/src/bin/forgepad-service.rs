@@ -41,6 +41,6 @@ async fn main() -> anyhow::Result<()> {
         shutting_down.shutdown().await;
         stopped.cancel();
     });
-    eprintln!("Signal Reps service: {}", dir.display());
+    eprintln!("BitReady service: {}", dir.display());
     transport::start_private(service, &dir.join("service.sock"), cancel).await
 }

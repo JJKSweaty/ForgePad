@@ -32,7 +32,7 @@ test("Practice is compact, uses readable neutral surfaces, and closes from the u
     if (theme === "dark")
       await page.getByRole("button", { name: "Use dark appearance" }).click();
     const brand = (await page
-      .getByRole("button", { name: "Signal Reps dashboard" })
+      .getByRole("button", { name: "BitReady dashboard" })
       .boundingBox())!;
     expect(brand.x).toBeGreaterThanOrEqual(close!.x + close!.width + 8);
     const settings = (await page
