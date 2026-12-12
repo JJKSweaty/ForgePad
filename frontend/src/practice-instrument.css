@@ -273,3 +273,22 @@
     gap: 4px;
   }
 }
+
+.practice-instrument .instrument-focus {
+  flex: 0 0 auto;
+  height: 20px;
+  min-height: 0;
+  padding: 0 5px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--panel);
+  font: 550 10px/1 var(--workbench-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.practice-instrument .instrument-focus:hover,
+.practice-instrument .instrument-focus:focus-visible {
+  border-color: var(--accent);
+}

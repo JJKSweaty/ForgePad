@@ -531,8 +531,30 @@ export default function Practice({
       setCheckpointSaving(false);
     }
   }
+  function focusEditor() {
+    setMobilePane("workspace");
+    if (short) setResultsOpen(false);
+    requestAnimationFrame(() => editor.current?.focus());
+  }
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (
+        e.code === "KeyE" &&
+        e.altKey &&
+        e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.isComposing &&
+        coding &&
+        activeFile &&
+        !resetConfirm &&
+        !showCheckpoint &&
+        !moreOpen
+      ) {
+        e.preventDefault();
+        focusEditor();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         void saveCheckpoint();
@@ -631,8 +653,8 @@ export default function Practice({
       )}
       {coding && (
         <p className="execution-help" id="execution-help">
-          Run checks every visible test. Submit checks the same suite and saves
-          an attempt.
+          Run checks without affecting progress. Submit runs the same tests and
+          records the attempt.
         </p>
       )}
       <div className="button-row">
@@ -1150,6 +1172,17 @@ export default function Practice({
                 {Object.keys(files).length === 1 ? "file" : "files"}
               </span>
             )}
+            {coding && activeFile && (
+              <button
+                type="button"
+                className="instrument-focus"
+                aria-keyshortcuts="Alt+Shift+E"
+                title="Focus code editor (Option/Alt + Shift + E)"
+                onClick={focusEditor}
+              >
+                Focus editor
+              </button>
+            )}
           </div>
           {coding ? (
             <>
@@ -1303,7 +1336,7 @@ export default function Practice({
                   {question.language === "cpp" ? "C++17" : "C11"} · UTF-8
                 </span>
                 <span className="autocomplete-status">
-                  Suggestions on · type to complete
+                  Ctrl + Space: autocomplete · Ctrl + M: let Tab move focus
                 </span>
               </div>
             </>
