@@ -14,12 +14,20 @@ import {
   X,
 } from "lucide-react";
 import * as Popover from "@radix-ui/react-popover";
+import * as Dialog from "@radix-ui/react-dialog";
 import { api, download, message, post, readable } from "./api";
 import { QuestionStatus } from "./QuestionStatus";
-import { RecordDialog } from "./RecordDialog";
+import {
+  clearAuthoringRecovery,
+  readRecoveredText,
+  writeAuthoringRecovery,
+} from "./questionAuthoringRecovery";
+import "./authoring-instrument.css";
 import type { Question } from "./api";
 import { questionAction, questionState, stateLabels } from "./learning";
 import "./library-instrument.css";
+
+const importRecoveryKey = "forgepad.authoring.import.v1";
 
 export function QuestionBank({
   questions,
@@ -225,6 +233,13 @@ export function QuestionBank({
               Add question
             </button>
           )}
+          <button
+            className="secondary"
+            data-import-entry
+            onClick={() => setImporting(true)}
+          >
+            <Upload size={14} /> Import JSON
+          </button>
           <Popover.Root>
             <Popover.Trigger
               className="icon-button"
@@ -559,7 +574,9 @@ function ImportDialog({
   onClose: () => void;
   onPublished: () => Promise<void>;
 }) {
-  const [source, setSource] = useState(""),
+  const [source, setSource] = useState(
+      () => readRecoveredText(importRecoveryKey) ?? "",
+    ),
     [idea, setIdea] = useState(""),
     [difficulty, setDifficulty] = useState("intermediate"),
     [duration, setDuration] = useState(30),
@@ -574,12 +591,26 @@ function ImportDialog({
       token?: string;
       errors: string[];
     } | null>(null),
-    [published, setPublished] = useState(false);
+    [published, setPublished] = useState(false),
+    [recoveryAvailable, setRecoveryAvailable] = useState(true);
+  const sourceInput = useRef<HTMLTextAreaElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const errorHeading = useRef<HTMLDivElement>(null);
+  const openingControl = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (preview?.valid) previewHeading.current?.focus();
+  }, [preview]);
+  useEffect(() => {
+    if (errors.length) errorHeading.current?.focus();
+  }, [errors]);
   // A validation token must never outlive the text that was checked.
   const sourceRevision = useRef(0);
   function editSource(text: string) {
     sourceRevision.current += 1;
     setSource(text);
+    if (text)
+      setRecoveryAvailable(writeAuthoringRecovery(importRecoveryKey, text));
+    else clearAuthoringRecovery(importRecoveryKey);
     setErrors([]);
     setPreview(null);
   }
@@ -589,12 +620,31 @@ function ImportDialog({
     setErrors([]);
     setPreview(null);
     try {
+      let question: unknown;
+      try {
+        question = JSON.parse(source);
+      } catch {
+        setErrors([
+          "This is not valid JSON. Paste the complete package without Markdown code fences, or load a .json file.",
+        ]);
+        return;
+      }
+      if (
+        !question ||
+        typeof question !== "object" ||
+        Array.isArray(question)
+      ) {
+        setErrors([
+          "Paste one JSON question object, not a list or a plain-text prompt.",
+        ]);
+        return;
+      }
       const result = await post<{
         valid: boolean;
         question?: Question;
         token?: string;
         errors: string[];
-      }>("/imports/validate", { question: JSON.parse(source) });
+      }>("/imports/validate", { question });
       if (sourceRevision.current !== revision) return;
       setPreview(result);
       setErrors(result.errors ?? []);
@@ -609,8 +659,9 @@ function ImportDialog({
     setBusy(true);
     try {
       await post("/imports/publish", { token: preview.token });
-      await onPublished();
       setPublished(true);
+      clearAuthoringRecovery(importRecoveryKey);
+      await onPublished();
     } catch (e) {
       setErrors([message(e)]);
     } finally {
@@ -618,222 +669,314 @@ function ImportDialog({
     }
   }
   return (
-    <RecordDialog title="Import a question" onClose={onClose}>
-      <p>Validate the package and its reference solution before publishing.</p>
-      {published ? (
-        <div className="empty">
-          <Check size={30} />
-          <h3>Question published</h3>
-          <p>It is now available in your question bank.</p>
-          <button className="primary" onClick={onClose}>
-            Done
-          </button>
-        </div>
-      ) : (
-        <div className="modal-body">
-          <details>
-            <summary>Generate an authoring prompt</summary>
-            <p>
-              Describe a problem, then copy the resulting prompt to your
-              preferred model. No text is sent to a model here.
-            </p>
-            <div className="generator-options">
-              <label>
-                Difficulty
-                <select
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value)}
-                >
-                  <option value="beginner">Easy</option>
-                  <option value="intermediate">Medium</option>
-                  <option value="advanced">Hard</option>
-                </select>
-              </label>
-              <label>
-                Duration
-                <select
-                  value={duration}
-                  onChange={(e) => setDuration(Number(e.target.value))}
-                >
-                  {[15, 30, 45].map((n) => (
-                    <option key={n} value={n}>
-                      {n} minutes
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Language
-                <select
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                >
-                  <option value="c">C11</option>
-                  <option value="cpp">C++17</option>
-                </select>
-              </label>
-              <label>
-                Type
-                <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                  {["coding", "theory", "debugging", "design"].map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="record-overlay" />
+        <Dialog.Content
+          className="record-dialog instrument-import"
+          aria-describedby="import-description"
+          onOpenAutoFocus={(event) => {
+            openingControl.current =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+            if (sourceInput.current) {
+              event.preventDefault();
+              sourceInput.current.focus();
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (openingControl.current?.isConnected)
+              openingControl.current.focus();
+            else
+              document
+                .querySelector<HTMLButtonElement>("[data-import-entry]")
+                ?.focus();
+          }}
+        >
+          <header className="import-dialog-heading">
+            <div>
+              <p className="authoring-kicker">Question library / Import</p>
+              <Dialog.Title>Import a question</Dialog.Title>
             </div>
-            <div className="inline-form">
-              <input
-                aria-label="Question idea"
-                placeholder="e.g. A fixed-size ring buffer for UART bytes"
-                value={idea}
-                onChange={(e) => setIdea(e.target.value)}
-              />
-              <button
-                disabled={!idea.trim() || busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    const result = await post<{ prompt: string }>(
-                      "/generator-prompt",
-                      {
-                        idea,
-                        difficulty,
-                        duration_minutes: duration,
-                        language,
-                        type: kind,
-                      },
-                    );
-                    setPrompt(result.prompt);
-                  } catch (e) {
-                    setErrors([message(e)]);
-                  } finally {
-                    setBusy(false);
+            <Dialog.Close
+              className="icon-button"
+              aria-label="Close dialog"
+              disabled={busy}
+            >
+              <X size={17} />
+            </Dialog.Close>
+          </header>
+          <Dialog.Description
+            id="import-description"
+            className="import-description"
+          >
+            Paste or load one JSON package. Validate it, review what will be
+            added, then publish.
+          </Dialog.Description>
+          {published ? (
+            <div className="empty">
+              <Check size={30} />
+              <h3>Question published</h3>
+              <p>It is now available in your question bank.</p>
+              <button className="primary" onClick={onClose}>
+                Done
+              </button>
+            </div>
+          ) : (
+            <div className="import-working">
+              <details className="import-generator">
+                <summary>Generate an authoring prompt</summary>
+                <p>
+                  Describe a problem, then copy the resulting prompt to your
+                  preferred model. No text is sent to a model here.
+                </p>
+                <div className="generator-options">
+                  <label>
+                    Difficulty
+                    <select
+                      value={difficulty}
+                      onChange={(e) => setDifficulty(e.target.value)}
+                    >
+                      <option value="beginner">Easy</option>
+                      <option value="intermediate">Medium</option>
+                      <option value="advanced">Hard</option>
+                    </select>
+                  </label>
+                  <label>
+                    Duration
+                    <select
+                      value={duration}
+                      onChange={(e) => setDuration(Number(e.target.value))}
+                    >
+                      {[15, 30, 45].map((n) => (
+                        <option key={n} value={n}>
+                          {n} minutes
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Language
+                    <select
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value)}
+                    >
+                      <option value="c">C11</option>
+                      <option value="cpp">C++17</option>
+                    </select>
+                  </label>
+                  <label>
+                    Type
+                    <select
+                      value={kind}
+                      onChange={(e) => setKind(e.target.value)}
+                    >
+                      {["coding", "theory", "debugging", "design"].map((t) => (
+                        <option key={t}>{t}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="inline-form">
+                  <input
+                    aria-label="Question idea"
+                    placeholder="e.g. A fixed-size ring buffer for UART bytes"
+                    value={idea}
+                    onChange={(e) => setIdea(e.target.value)}
+                  />
+                  <button
+                    disabled={!idea.trim() || busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        const result = await post<{ prompt: string }>(
+                          "/generator-prompt",
+                          {
+                            idea,
+                            difficulty,
+                            duration_minutes: duration,
+                            language,
+                            type: kind,
+                          },
+                        );
+                        setPrompt(result.prompt);
+                      } catch (e) {
+                        setErrors([message(e)]);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Generate prompt
+                  </button>
+                </div>
+                {prompt && (
+                  <>
+                    <textarea
+                      aria-label="Generated authoring prompt"
+                      rows={8}
+                      value={prompt}
+                      readOnly
+                    />
+                    <button
+                      onClick={() =>
+                        void navigator.clipboard
+                          .writeText(prompt)
+                          .catch((e) => setErrors([message(e)]))
+                      }
+                    >
+                      Copy prompt
+                    </button>
+                  </>
+                )}
+              </details>
+              <div className="section-header compact-header">
+                <label htmlFor="question-json">Question JSON</label>
+                <div className="button-row">
+                  <button
+                    className="text-button"
+                    onClick={() =>
+                      void api("/schema")
+                        .then((schema) =>
+                          download("forgepad-question-schema.json", schema),
+                        )
+                        .catch((e) => setErrors([message(e)]))
+                    }
+                  >
+                    <FileJson size={14} />
+                    Schema
+                  </button>
+                  <label className="file-button">
+                    <Upload size={14} />
+                    Load file
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      disabled={busy}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        e.target.value = "";
+                        const revision = ++sourceRevision.current;
+                        setPreview(null);
+                        setBusy(true);
+                        try {
+                          const text = await file.text();
+                          if (sourceRevision.current === revision)
+                            editSource(text);
+                        } catch (e) {
+                          if (sourceRevision.current === revision)
+                            setErrors([message(e)]);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+              <textarea
+                ref={sourceInput}
+                id="question-json"
+                aria-describedby="import-source-meta"
+                spellCheck={false}
+                className="code-input"
+                rows={12}
+                placeholder={
+                  '{\n  "schema_version": "1.0",\n  "id": "your-question",\n  ...\n}'
+                }
+                value={source}
+                readOnly={busy && !!preview?.token}
+                onChange={(e) => editSource(e.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    (event.metaKey || event.ctrlKey) &&
+                    !event.nativeEvent.isComposing &&
+                    !busy &&
+                    source.trim()
+                  ) {
+                    event.preventDefault();
+                    void validate();
                   }
                 }}
-              >
-                Generate prompt
-              </button>
-            </div>
-            {prompt && (
-              <>
-                <textarea
-                  aria-label="Generated authoring prompt"
-                  rows={8}
-                  value={prompt}
-                  readOnly
-                />
-                <button
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(prompt)
-                      .catch((e) => setErrors([message(e)]))
-                  }
-                >
-                  Copy prompt
-                </button>
-              </>
-            )}
-          </details>
-          <div className="section-header compact-header">
-            <label htmlFor="question-json">Question JSON</label>
-            <div className="button-row">
-              <button
-                className="text-button"
-                onClick={() =>
-                  void api("/schema")
-                    .then((schema) =>
-                      download("forgepad-question-schema.json", schema),
-                    )
-                    .catch((e) => setErrors([message(e)]))
-                }
-              >
-                <FileJson size={14} />
-                Schema
-              </button>
-              <label className="file-button">
-                <Upload size={14} />
-                Load file
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  disabled={busy}
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    e.target.value = "";
-                    const revision = ++sourceRevision.current;
-                    setPreview(null);
-                    setBusy(true);
-                    try {
-                      const text = await file.text();
-                      if (sourceRevision.current === revision) editSource(text);
-                    } catch (e) {
-                      if (sourceRevision.current === revision)
-                        setErrors([message(e)]);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                />
-              </label>
-            </div>
-          </div>
-          <textarea
-            id="question-json"
-            className="code-input"
-            rows={12}
-            placeholder={
-              '{\n  "schema_version": "1.0",\n  "id": "your-question",\n  ...\n}'
-            }
-            value={source}
-            readOnly={busy && !!preview?.token}
-            onChange={(e) => editSource(e.target.value)}
-          />
-          {errors.length > 0 && (
-            <div className="error-banner" role="alert">
-              <ul>
-                {errors.map((error, i) => (
-                  <li key={i}>{error}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {preview?.valid && (
-            <div className="validation-preview">
-              <h3>
-                <Check size={18} />
-                Validation passed
-              </h3>
-              <strong>{preview.question?.title ?? "Question package"}</strong>
-              <p>{preview.question?.description}</p>
-              <p>
-                {preview.question?.type} · {preview.question?.difficulty} ·{" "}
-                {preview.question?.duration_minutes} minutes
+              />
+              <p id="import-source-meta" className="import-source-meta">
+                {source.length.toLocaleString()} characters ·{" "}
+                {recoveryAvailable
+                  ? "Unpublished text recovers on this device."
+                  : "Local recovery unavailable; copy the text before closing."}
               </p>
+              {errors.length > 0 && (
+                <div
+                  className="error-banner"
+                  ref={errorHeading}
+                  role="alert"
+                  tabIndex={-1}
+                >
+                  <ul>
+                    {errors.map((error, i) => (
+                      <li key={i}>{error}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {preview?.valid && (
+                <div className="validation-preview">
+                  <h3 ref={previewHeading} tabIndex={-1}>
+                    <Check size={18} />
+                    Validation passed
+                  </h3>
+                  <strong>
+                    {preview.question?.title ?? "Question package"}
+                  </strong>
+                  <p>{preview.question?.description}</p>
+                  {!!preview.question?.prompt && (
+                    <details>
+                      <summary>Read the full question</summary>
+                      <div className="authoring-preview-text">
+                        {preview.question.prompt}
+                      </div>
+                    </details>
+                  )}
+                  <p>
+                    {preview.question?.type} · {preview.question?.difficulty} ·{" "}
+                    {preview.question?.duration_minutes} minutes
+                  </p>
+                </div>
+              )}
+              <div className="modal-actions">
+                <Dialog.Close disabled={busy}>Close</Dialog.Close>
+                {preview?.valid && preview.token ? (
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => void publish()}
+                  >
+                    {busy ? "Publishing…" : "Confirm and publish"}
+                  </button>
+                ) : (
+                  <button
+                    className="primary"
+                    disabled={busy || !source.trim()}
+                    onClick={() => void validate()}
+                  >
+                    {busy ? "Validating…" : "Validate package"}
+                    {!busy && <kbd aria-hidden="true">⌘/Ctrl ↵</kbd>}
+                  </button>
+                )}
+              </div>
             </div>
           )}
-          <div className="modal-actions">
-            <button onClick={onClose}>Cancel</button>
-            {preview?.valid && preview.token ? (
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => void publish()}
-              >
-                {busy ? "Publishing…" : "Confirm and publish"}
-              </button>
-            ) : (
-              <button
-                className="primary"
-                disabled={busy || !source.trim()}
-                onClick={() => void validate()}
-              >
-                {busy ? "Validating…" : "Validate package"}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </RecordDialog>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

@@ -1,0 +1,236 @@
+.instrument-authoring {
+  container-type: inline-size;
+  padding: 0;
+}
+.instrument-authoring [hidden] {
+  display: none !important;
+}
+.instrument-authoring .authoring-heading {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 13px 0 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.instrument-authoring .authoring-heading h2 {
+  font-size: clamp(23px, 4.3cqi, 34px);
+  letter-spacing: -0.046em;
+}
+.instrument-authoring .authoring-heading p {
+  margin-bottom: 0;
+}
+.instrument-authoring .authoring-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(138px, 24%);
+  align-items: start;
+}
+.instrument-authoring .authoring-studio > .panel {
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+  background: transparent;
+  overflow: visible;
+}
+.instrument-authoring .authoring-compose,
+.instrument-authoring .authoring-review {
+  grid-area: 1 / 1;
+  padding-right: 18px;
+  border-right: 1px solid var(--border) !important;
+}
+.instrument-authoring .authoring-drafts {
+  grid-area: 1 / 2;
+  padding-left: 12px;
+}
+.instrument-authoring .authoring-studio .section-header {
+  padding: 14px 0 9px;
+  gap: 10px;
+}
+.instrument-authoring .authoring-studio .section-header p {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.instrument-authoring .authoring-studio .setup-form {
+  padding: 9px 0 0;
+}
+.instrument-authoring .authoring-studio .question-create-form {
+  display: grid;
+  gap: 13px;
+}
+.instrument-authoring .question-create-form textarea,
+.instrument-import .code-input {
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.5;
+}
+.instrument-authoring .question-create-form [aria-required="true"] {
+  border-inline-start: 2px solid var(--accent);
+}
+.instrument-authoring .authoring-prompt-meta {
+  margin-top: -9px;
+  color: var(--muted);
+  font: 10px/1.4 var(--instrument-mono, ui-monospace, monospace);
+}
+.instrument-authoring .authoring-support,
+.instrument-authoring .authoring-action p {
+  margin: 0;
+  max-width: 65ch;
+  color: var(--text-secondary);
+  line-height: 1.48;
+}
+.instrument-authoring .authoring-action {
+  position: sticky;
+  bottom: 0;
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  z-index: 3;
+  padding: 10px;
+  background: var(--panel);
+  border-top: 1px solid var(--border-strong);
+}
+.instrument-authoring .authoring-action small,
+.instrument-import .import-source-meta {
+  color: var(--muted);
+}
+.instrument-authoring .authoring-drafts .question-row {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  white-space: normal;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+}
+.instrument-authoring .authoring-drafts .row-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.instrument-authoring .authoring-preview,
+.instrument-import .validation-preview {
+  border: 0;
+  border-radius: 0;
+  border-left: 2px solid var(--accent);
+  background: var(--panel);
+  padding: 13px 15px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.instrument-authoring .authoring-kicker,
+.instrument-import .authoring-kicker {
+  color: var(--accent);
+  text-transform: uppercase;
+  font: 600 10px/1.3 var(--instrument-mono, ui-monospace, monospace);
+  letter-spacing: 0.09em;
+  margin: 0 0 3px;
+}
+.instrument-authoring .authoring-preview-text,
+.instrument-import .authoring-preview-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: min(260px, 40dvh);
+  padding: 3px 0;
+}
+.instrument-authoring .authoring-review pre {
+  max-width: 100%;
+  overflow: auto;
+}
+.instrument-import {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100vw - 28px));
+  max-height: calc(100dvh - 24px);
+}
+.instrument-import .import-dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 17px 9px;
+  border-bottom: 1px solid var(--border);
+}
+.instrument-import .import-description {
+  margin: 0;
+  padding: 9px 17px 4px;
+  color: var(--muted);
+}
+.instrument-import .import-working {
+  overflow: auto;
+  padding: 0 17px;
+}
+.instrument-import .import-working .import-generator {
+  margin-block: 4px 6px;
+}
+.instrument-import .import-working .compact-header {
+  padding: 5px 0;
+}
+.instrument-import .code-input {
+  width: 100%;
+  min-height: 134px;
+  max-height: min(300px, 35dvh);
+  resize: vertical;
+}
+.instrument-import .import-source-meta {
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.instrument-import .validation-preview {
+  margin-bottom: 9px;
+}
+.instrument-import .validation-preview h3 {
+  margin-top: 0;
+}
+.instrument-import .modal-actions {
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  margin: 0;
+}
+.instrument-import .modal-actions kbd {
+  font: 10px/1.4 var(--instrument-mono, ui-monospace, monospace);
+  margin-inline-start: 4px;
+}
+@container (max-width: 525px) {
+  .instrument-authoring .authoring-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .instrument-authoring .authoring-compose,
+  .instrument-authoring .authoring-review {
+    padding-right: 0;
+    border-right: 0 !important;
+  }
+  .instrument-authoring .authoring-drafts {
+    grid-area: 2 / 1;
+    padding-left: 0;
+    border-top: 1px solid var(--border) !important;
+  }
+}
+.instrument-authoring .authoring-heading {
+  margin-top: 5px;
+}
+.instrument-authoring .authoring-compose > .section-header {
+  align-items: center;
+}
+.instrument-authoring .authoring-source-choice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: min(80%, 300px);
+}
+.instrument-authoring .authoring-source-choice select {
+  margin-top: 0;
+  width: auto;
+  min-width: min(145px, 100%);
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.instrument-authoring .authoring-action kbd {
+  font: 10px/1.4 var(--instrument-mono, ui-monospace, monospace);
+}

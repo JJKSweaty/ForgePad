@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -12,6 +12,104 @@ import { TestCasesEditor, type AuthoredTest } from "./TestCasesEditor";
 import type { Question } from "./api";
 import { native } from "./native";
 import { DesktopFeature } from "./RoadmapsPage";
+import {
+  authoringLines,
+  authoringRecord,
+  clearAuthoringRecovery,
+  readAuthoringRecovery,
+  readRecoveredText,
+  writeAuthoringRecovery,
+} from "./questionAuthoringRecovery";
+import "./authoring-instrument.css";
+
+const creationRecoveryKey = "forgepad.authoring.composer.v1";
+const defaultForm = {
+  title: "",
+  prompt: "",
+  topics: "",
+  rubric: "",
+  type: "theory",
+  difficulty: "intermediate",
+  duration: 15,
+  description: "",
+  language: "independent",
+  constraints: "",
+  hints: "",
+  followUps: "",
+  starter: "{}",
+  solution: "{}",
+  testMode: "stdio",
+  solutionNotes: "",
+  timeComplexity: "",
+  spaceComplexity: "",
+};
+const defaultInputs = { json: "", idea: "", extract: "" };
+type ComposerInput = keyof typeof defaultInputs;
+type ComposerRecovery = {
+  form: typeof defaultForm;
+  inputs: typeof defaultInputs;
+  tests: AuthoredTest[];
+  workflow: "form" | ComposerInput;
+};
+function recoveredComposer(): ComposerRecovery {
+  const stored = authoringRecord(readAuthoringRecovery(creationRecoveryKey));
+  const raw = authoringRecord(stored.form);
+  const inputs = authoringRecord(stored.inputs);
+  const asText = (value: unknown) => (typeof value === "string" ? value : "");
+  const form = {
+    ...defaultForm,
+    ...Object.fromEntries(
+      Object.entries(raw).filter(
+        ([key, value]) =>
+          Object.hasOwn(defaultForm, key) &&
+          typeof value === "string" &&
+          key !== "duration",
+      ),
+    ),
+  };
+  if (typeof raw.duration === "number" && Number.isFinite(raw.duration))
+    form.duration = raw.duration;
+  for (const [key, options] of [
+    ["type", ["theory", "design", "coding", "debugging", "code_review"]],
+    ["difficulty", ["beginner", "intermediate", "advanced", "expert"]],
+    ["language", ["independent", "c", "cpp"]],
+    ["testMode", ["stdio", "fixture"]],
+  ] as const) {
+    if (!options.some((option) => option === form[key]))
+      form[key] = defaultForm[key];
+  }
+  const tests: AuthoredTest[] = (
+    Array.isArray(stored.tests) ? stored.tests : []
+  ).filter((value): value is AuthoredTest => {
+    const t = authoringRecord(value);
+    return (
+      ["id", "name", "stdin", "expected_stdout"].every(
+        (key) => typeof t[key] === "string",
+      ) &&
+      ["normal", "boundary", "negative"].some(
+        (category) => category === t.category,
+      ) &&
+      (t.visibility === "public" || t.visibility === "hidden") &&
+      (t.fixture == null || typeof t.fixture === "string")
+    );
+  });
+  const workflow =
+    stored.workflow === "json" ||
+    stored.workflow === "idea" ||
+    stored.workflow === "extract"
+      ? stored.workflow
+      : "form";
+  return {
+    form,
+    inputs: {
+      json: asText(inputs.json),
+      idea: asText(inputs.idea),
+      extract: asText(inputs.extract),
+    },
+    tests,
+    workflow,
+  };
+}
 type Draft = {
   generation_job?: Job;
   id: string;
@@ -60,30 +158,22 @@ export function AuthoringPage({
   questions: Question[];
   refresh: () => Promise<void>;
 }) {
-  const [form, setForm] = useState({
-    title: "",
-    prompt: "",
-    topics: "",
-    rubric: "",
-    type: "theory",
-    difficulty: "intermediate",
-    duration: 15,
-    description: "",
-    language: "independent",
-    constraints: "",
-    hints: "",
-    followUps: "",
-    starter: "{}",
-    solution: "{}",
-    testMode: "stdio",
-    solutionNotes: "",
-    timeComplexity: "",
-    spaceComplexity: "",
-  });
-  const [tests, setTests] = useState<AuthoredTest[]>([]);
-  const [workflow, setWorkflow] = useState("form"),
-    [input, setInput] = useState(""),
-    [drafts, setDrafts] = useState<Draft[]>([]),
+  const [recovery] = useState(recoveredComposer);
+  const [form, setForm] = useState(recovery.form);
+  const [tests, setTests] = useState(recovery.tests);
+  const [workflow, setWorkflow] = useState(recovery.workflow);
+  const [inputs, setInputs] = useState(recovery.inputs);
+  const [view, setView] = useState<"create" | "review">("create");
+  const [recoveryAvailable, setRecoveryAvailable] = useState(true);
+  const [stageNotice, setStageNotice] = useState("");
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const selectedDraftId = useRef<string | null>(null);
+  const input = workflow === "form" ? "" : inputs[workflow];
+  const updateInput = (value: string) => {
+    if (workflow !== "form")
+      setInputs((current) => ({ ...current, [workflow]: value }));
+  };
+  const [drafts, setDrafts] = useState<Draft[]>([]),
     [selected, setSelected] = useState<Draft | null>(null),
     [source, setSource] = useState(""),
     [extraction, setExtraction] = useState(""),
@@ -98,6 +188,20 @@ export function AuthoringPage({
     [approved, setApproved] = useState(false),
     [mutation, setMutation] = useState(false),
     [useAI, setUseAI] = useState(false);
+  useEffect(() => {
+    if (native)
+      setRecoveryAvailable(
+        writeAuthoringRecovery(creationRecoveryKey, {
+          form,
+          inputs,
+          tests,
+          workflow,
+        }),
+      );
+  }, [form, inputs, tests, workflow]);
+  useEffect(() => {
+    if (view === "review" && selected) reviewHeading.current?.focus();
+  }, [view, selected?.id]);
   const load = useCallback(async () => {
     setDrafts(await api<Draft[]>("/question-drafts"));
   }, []);
@@ -107,29 +211,40 @@ export function AuthoringPage({
   useEffect(() => {
     if (!job || !["queued", "running"].includes(job.status)) return;
     let live = true;
+    let inFlight = false;
     const timer = setInterval(() => {
+      if (inFlight) return;
+      inFlight = true;
       void api<Job>(`/jobs/${job.id}`)
         .then(async (next) => {
           if (!live) return;
-          setJob(next);
           if (!["queued", "running"].includes(next.status)) {
             await load();
-            if (selected) {
+            if (selected && next.kind !== "audit") {
               const d = await api<Draft>(`/question-drafts/${selected.id}`);
-              if (live) {
-                setSelected(d);
-                setExtraction(
-                  d.extraction ? JSON.stringify(d.extraction, null, 2) : "",
-                );
-                setSource(JSON.stringify(d.package, null, 2) ?? "");
-              }
+              if (!live) return;
+              setSelected(d);
+              setExtraction(
+                d.extraction ? JSON.stringify(d.extraction, null, 2) : "",
+              );
+              setSource(
+                readRecoveredText(`forgepad.authoring.review.v1.${d.id}`) ??
+                  JSON.stringify(d.package, null, 2) ??
+                  "",
+              );
             }
+            if (!live) return;
             if (next.kind === "audit" && next.result) setAudit(next.result);
             if (next.error) setError(next.error);
           }
+          // Reconcile draft and evidence before stopping the polling effect.
+          setJob(next);
         })
         .catch((e) => {
           if (live) setError(message(e));
+        })
+        .finally(() => {
+          inFlight = false;
         });
     }, 750);
     return () => {
@@ -139,17 +254,24 @@ export function AuthoringPage({
   }, [job?.id, job?.status, selected?.id, load]);
   if (!native) return <DesktopFeature />;
   async function choose(d: Draft) {
+    selectedDraftId.current = d.id;
     setSelected(d);
+    setView("review");
     setExtraction(d.extraction ? JSON.stringify(d.extraction, null, 2) : "");
-    setSource(d.package ? JSON.stringify(d.package, null, 2) : "");
+    const stored =
+      d.status === "published"
+        ? null
+        : readRecoveredText(`forgepad.authoring.review.v1.${d.id}`);
+    setSource(stored ?? (d.package ? JSON.stringify(d.package, null, 2) : ""));
     setApproved(false);
     setOriginal(null);
     const id = d.package?.id;
     if (typeof id === "string" && questions.some((q) => q.id === id)) {
       try {
-        setOriginal(await api(`/questions/${id}/export`));
+        const published = await api(`/questions/${id}/export`);
+        if (selectedDraftId.current === d.id) setOriginal(published);
       } catch (e) {
-        setError(message(e));
+        if (selectedDraftId.current === d.id) setError(message(e));
       }
     }
   }
@@ -264,8 +386,12 @@ export function AuthoringPage({
       );
       await choose(d);
       if (d.generation_job) setJob(d.generation_job);
+      if (workflow === "form") {
+        setForm(defaultForm);
+        setTests([]);
+      } else updateInput("");
+      setStageNotice("Draft saved. Review the question before publishing.");
       await load();
-      setInput("");
     } catch (e) {
       setError(message(e));
     } finally {
@@ -279,6 +405,8 @@ export function AuthoringPage({
       body: JSON.stringify({ package: JSON.parse(source) }),
     });
     setSelected(d);
+    clearAuthoringRecovery(`forgepad.authoring.review.v1.${d.id}`);
+    setSource(JSON.stringify(d.package, null, 2) ?? "");
     setApproved(false);
     await load();
     return d;
@@ -300,6 +428,7 @@ export function AuthoringPage({
     setBusy(true);
     try {
       await post(`/question-drafts/${selected.id}/publish`, { approved: true });
+      clearAuthoringRecovery(`forgepad.authoring.review.v1.${selected.id}`);
       await choose(await api<Draft>(`/question-drafts/${selected.id}`));
       await load();
       await refresh();
@@ -318,15 +447,56 @@ export function AuthoringPage({
   const pending = !!job && ["queued", "running"].includes(job.status),
     unchanged =
       selected && JSON.stringify(selected.package, null, 2) === source;
+  const missingBasics = [
+    !form.title.trim() && "title",
+    !form.prompt.trim() && "question",
+    !authoringLines(form.topics, ",").length && "topics",
+    !authoringLines(form.rubric).length && "answer criteria",
+    (form.duration < 1 ||
+      form.duration > 240 ||
+      !Number.isInteger(form.duration)) &&
+      "valid time limit",
+  ].filter(Boolean);
+  const canStage =
+    !busy &&
+    !pending &&
+    (workflow === "form" ? missingBasics.length === 0 : Boolean(input.trim()));
+  const hasExecutableQuestion = !["theory", "design"].includes(form.type);
+  const needsForValidation = [
+    authoringLines(form.hints).length === 0 && "a useful hint",
+    authoringLines(form.followUps).length !== 3 && "exactly three follow-ups",
+    (form.type === "coding" || tests.length > 0) &&
+      tests.length < 8 &&
+      "at least eight visible tests",
+  ].filter(Boolean);
+  const editReview = (value: string) => {
+    setSource(value);
+    setApproved(false);
+    if (selected)
+      setRecoveryAvailable(
+        writeAuthoringRecovery(
+          `forgepad.authoring.review.v1.${selected.id}`,
+          value,
+        ),
+      );
+  };
+  let reviewPackage: Record<string, unknown> | null = null;
+  try {
+    const parsed: unknown = JSON.parse(source);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+      reviewPackage = parsed as Record<string, unknown>;
+  } catch {
+    // The raw editor and validation still expose malformed JSON.
+  }
   return (
-    <div className="page">
+    <div className="page instrument-authoring">
       {onBrowse && (
         <button className="text-button authoring-back" onClick={onBrowse}>
           <ArrowLeft size={14} />
           Back to questions
         </button>
       )}
-      <div className="page-heading">
+      <div className="page-heading authoring-heading">
         <div>
           <h2>Add and manage questions</h2>
           <p>
@@ -371,28 +541,323 @@ export function AuthoringPage({
           {job.error && <p>{job.error}</p>}
         </div>
       )}
-      <div className="studio-grid">
-        <aside>
-          <section className="panel">
-            <div className="section-header">
-              <h2>New draft</h2>
-              <Plus size={17} />
-            </div>
-            <div className="setup-form">
-              <label>
-                Create from
-                <select
-                  value={workflow}
-                  onChange={(e) => setWorkflow(e.target.value)}
+      <div className="authoring-studio">
+        <section
+          className="panel authoring-compose"
+          hidden={view !== "create"}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              (event.metaKey || event.ctrlKey) &&
+              !event.nativeEvent.isComposing &&
+              canStage
+            ) {
+              event.preventDefault();
+              void stage();
+            }
+          }}
+        >
+          <div className="section-header">
+            <h2>New draft</h2>
+            <label className="authoring-source-choice">
+              Create from
+              <select
+                value={workflow}
+                onChange={(e) =>
+                  setWorkflow(e.target.value as ComposerRecovery["workflow"])
+                }
+              >
+                <option value="form">Create manually</option>
+                <option value="json">
+                  Import a coding or question package
+                </option>
+                <option value="idea">Generate from an idea</option>
+                <option value="extract">Paste with AI</option>
+              </select>
+            </label>
+          </div>
+          <div className="setup-form">
+            {workflow === "form" ? (
+              <div className="question-create-form">
+                <label>
+                  Title
+                  <input
+                    value={form.title}
+                    maxLength={200}
+                    aria-required="true"
+                    onChange={(e) =>
+                      setForm({ ...form, title: e.target.value })
+                    }
+                    placeholder="e.g. Explain interrupt priorities"
+                  />
+                </label>
+                <label>
+                  Question
+                  <textarea
+                    rows={5}
+                    maxLength={30000}
+                    aria-required="true"
+                    aria-describedby="composer-prompt-meta"
+                    aria-label="Question"
+                    value={form.prompt}
+                    onChange={(e) =>
+                      setForm({ ...form, prompt: e.target.value })
+                    }
+                    placeholder="Describe the problem and what a good answer should cover."
+                  />
+                </label>
+                <small
+                  id="composer-prompt-meta"
+                  className="authoring-prompt-meta"
                 >
-                  <option value="form">Create manually</option>
-                  <option value="json">
-                    Import a coding or question package
-                  </option>
-                  <option value="idea">Generate from an idea</option>
-                  <option value="extract">Paste with AI</option>
-                </select>
-              </label>
+                  {form.prompt.length.toLocaleString()} / 30,000 characters
+                </small>
+                <div className="two-columns">
+                  <label>
+                    Type
+                    <select
+                      value={form.type}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          type: e.target.value,
+                          language:
+                            e.target.value === "coding" &&
+                            form.language === "independent"
+                              ? "c"
+                              : ["theory", "design"].includes(e.target.value)
+                                ? "independent"
+                                : form.language,
+                        })
+                      }
+                    >
+                      <option value="theory">Theory</option>
+                      <option value="design">System design</option>
+                      <option value="coding">Coding</option>
+                      <option value="debugging">Debugging</option>
+                      <option value="code_review">Code review</option>
+                    </select>
+                  </label>
+                  <label>
+                    Difficulty
+                    <select
+                      value={form.difficulty}
+                      onChange={(e) =>
+                        setForm({ ...form, difficulty: e.target.value })
+                      }
+                    >
+                      {["beginner", "intermediate", "advanced", "expert"].map(
+                        (d) => (
+                          <option key={d}>{d}</option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Description
+                  <input
+                    value={form.description}
+                    maxLength={2000}
+                    onChange={(e) =>
+                      setForm({ ...form, description: e.target.value })
+                    }
+                    placeholder="Short library description"
+                  />
+                </label>
+                <label>
+                  Topics
+                  <input
+                    aria-required="true"
+                    value={form.topics}
+                    onChange={(e) =>
+                      setForm({ ...form, topics: e.target.value })
+                    }
+                    placeholder="Interrupts, RTOS (comma separated)"
+                  />
+                </label>
+                <label>
+                  What makes a good answer?
+                  <textarea
+                    aria-required="true"
+                    rows={4}
+                    value={form.rubric}
+                    onChange={(e) =>
+                      setForm({ ...form, rubric: e.target.value })
+                    }
+                    placeholder="One evaluation criterion per line"
+                  />
+                </label>
+                {hasExecutableQuestion && (
+                  <label>
+                    Language / runtime
+                    <select
+                      value={form.language}
+                      onChange={(e) =>
+                        setForm({ ...form, language: e.target.value })
+                      }
+                    >
+                      <option value="independent">Language independent</option>
+                      <option value="c">C (GCC / Clang)</option>
+                      <option value="cpp">C++ (GCC / Clang)</option>
+                    </select>
+                  </label>
+                )}
+                <label>
+                  Constraints (one per line)
+                  <textarea
+                    rows={3}
+                    value={form.constraints}
+                    onChange={(e) =>
+                      setForm({ ...form, constraints: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Hints (at least one)
+                  <textarea
+                    rows={3}
+                    value={form.hints}
+                    onChange={(e) =>
+                      setForm({ ...form, hints: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Three technical follow-ups (one per line)
+                  <textarea
+                    rows={3}
+                    value={form.followUps}
+                    onChange={(e) =>
+                      setForm({ ...form, followUps: e.target.value })
+                    }
+                  />
+                </label>
+                {!["theory", "design"].includes(form.type) && (
+                  <details open={form.type === "coding"}>
+                    <summary>Code and evaluation tests</summary>
+                    <label>
+                      Starter files (JSON filename → source)
+                      <textarea
+                        rows={5}
+                        value={form.starter}
+                        onChange={(e) =>
+                          setForm({ ...form, starter: e.target.value })
+                        }
+                        spellCheck={false}
+                      />
+                    </label>
+                    <label>
+                      Reference solution files (private JSON)
+                      <textarea
+                        rows={5}
+                        value={form.solution}
+                        onChange={(e) =>
+                          setForm({ ...form, solution: e.target.value })
+                        }
+                        spellCheck={false}
+                      />
+                    </label>
+                    <label>
+                      Test runtime
+                      <select
+                        value={form.testMode}
+                        onChange={(e) =>
+                          setForm({ ...form, testMode: e.target.value })
+                        }
+                      >
+                        <option value="stdio">
+                          Standard input / output program
+                        </option>
+                        <option value="fixture">
+                          C/C++ main fixture per test
+                        </option>
+                      </select>
+                    </label>
+                    <TestCasesEditor
+                      tests={tests}
+                      onChange={setTests}
+                      fixture={form.testMode === "fixture"}
+                    />
+                    <label>
+                      Solution notes: algorithm, invariants, and test-ID
+                      coverage matrix
+                      <textarea
+                        rows={3}
+                        value={form.solutionNotes}
+                        onChange={(e) =>
+                          setForm({ ...form, solutionNotes: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Time complexity
+                      <input
+                        value={form.timeComplexity}
+                        onChange={(e) =>
+                          setForm({ ...form, timeComplexity: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Space complexity
+                      <input
+                        value={form.spaceComplexity}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            spaceComplexity: e.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                  </details>
+                )}
+                <label>
+                  Time in minutes
+                  <input
+                    type="number"
+                    min={1}
+                    max={240}
+                    value={form.duration}
+                    onChange={(e) =>
+                      setForm({ ...form, duration: Number(e.target.value) })
+                    }
+                  />
+                </label>
+              </div>
+            ) : (
+              <textarea
+                aria-label={
+                  workflow === "json" ? "Question JSON" : "Question idea"
+                }
+                value={input}
+                onChange={(e) => updateInput(e.target.value)}
+                rows={10}
+                spellCheck={workflow !== "json"}
+                placeholder={
+                  workflow === "json"
+                    ? "Paste a complete question package"
+                    : "Paste an idea or the original question text"
+                }
+              />
+            )}
+            {workflow === "form" && needsForValidation.length > 0 && (
+              <p className="authoring-support">
+                Before publishing, add {needsForValidation.join(", ")}.
+              </p>
+            )}
+            {(workflow === "idea" || workflow === "extract") && (
+              <p className="authoring-support">
+                Ideas can be saved without AI. Extraction and generation require
+                a configured local model and your review.
+              </p>
+            )}
+            <details className="authoring-external">
+              <summary>Optional: write a prompt for another assistant</summary>
+              <p>
+                Copies a template only. Nothing is sent to a model from here.
+              </p>
               <button
                 onClick={() => void preparePrompt()}
                 disabled={
@@ -414,320 +879,128 @@ export function AuthoringPage({
                   />
                 </details>
               )}
-              {workflow === "form" ? (
-                <div className="question-create-form">
-                  <label>
-                    Title
-                    <input
-                      value={form.title}
-                      maxLength={200}
-                      onChange={(e) =>
-                        setForm({ ...form, title: e.target.value })
-                      }
-                      placeholder="e.g. Explain interrupt priorities"
-                    />
-                  </label>
-                  <div className="two-columns">
-                    <label>
-                      Type
-                      <select
-                        value={form.type}
-                        onChange={(e) =>
-                          setForm({
-                            ...form,
-                            type: e.target.value,
-                            language:
-                              e.target.value === "coding" &&
-                              form.language === "independent"
-                                ? "c"
-                                : ["theory", "design"].includes(e.target.value)
-                                  ? "independent"
-                                  : form.language,
-                          })
-                        }
-                      >
-                        <option value="theory">Theory</option>
-                        <option value="design">System design</option>
-                        <option value="coding">Coding</option>
-                        <option value="debugging">Debugging</option>
-                        <option value="code_review">Code review</option>
-                      </select>
-                    </label>
-                    <label>
-                      Difficulty
-                      <select
-                        value={form.difficulty}
-                        onChange={(e) =>
-                          setForm({ ...form, difficulty: e.target.value })
-                        }
-                      >
-                        {["beginner", "intermediate", "advanced", "expert"].map(
-                          (d) => (
-                            <option key={d}>{d}</option>
-                          ),
-                        )}
-                      </select>
-                    </label>
-                  </div>
-                  <label>
-                    Description
-                    <input
-                      value={form.description}
-                      maxLength={2000}
-                      onChange={(e) =>
-                        setForm({ ...form, description: e.target.value })
-                      }
-                      placeholder="Short library description"
-                    />
-                  </label>
-                  <label>
-                    Question
-                    <textarea
-                      rows={6}
-                      value={form.prompt}
-                      onChange={(e) =>
-                        setForm({ ...form, prompt: e.target.value })
-                      }
-                      placeholder="Describe the problem and what a good answer should cover."
-                    />
-                  </label>
-                  <label>
-                    Topics
-                    <input
-                      value={form.topics}
-                      onChange={(e) =>
-                        setForm({ ...form, topics: e.target.value })
-                      }
-                      placeholder="Interrupts, RTOS (comma separated)"
-                    />
-                  </label>
-                  <label>
-                    What makes a good answer?
-                    <textarea
-                      rows={4}
-                      value={form.rubric}
-                      onChange={(e) =>
-                        setForm({ ...form, rubric: e.target.value })
-                      }
-                      placeholder="One evaluation criterion per line"
-                    />
-                  </label>
-                  <label>
-                    Language / runtime
-                    <select
-                      value={form.language}
-                      onChange={(e) =>
-                        setForm({ ...form, language: e.target.value })
-                      }
-                    >
-                      <option value="independent">Language independent</option>
-                      <option value="c">C (GCC / Clang)</option>
-                      <option value="cpp">C++ (GCC / Clang)</option>
-                    </select>
-                  </label>
-                  <label>
-                    Constraints (one per line)
-                    <textarea
-                      rows={3}
-                      value={form.constraints}
-                      onChange={(e) =>
-                        setForm({ ...form, constraints: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Hints (at least one)
-                    <textarea
-                      rows={3}
-                      value={form.hints}
-                      onChange={(e) =>
-                        setForm({ ...form, hints: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label>
-                    Three technical follow-ups (one per line)
-                    <textarea
-                      rows={3}
-                      value={form.followUps}
-                      onChange={(e) =>
-                        setForm({ ...form, followUps: e.target.value })
-                      }
-                    />
-                  </label>
-                  {!["theory", "design"].includes(form.type) && (
-                    <details open={form.type === "coding"}>
-                      <summary>Code and evaluation tests</summary>
-                      <label>
-                        Starter files (JSON filename → source)
-                        <textarea
-                          rows={5}
-                          value={form.starter}
-                          onChange={(e) =>
-                            setForm({ ...form, starter: e.target.value })
-                          }
-                          spellCheck={false}
-                        />
-                      </label>
-                      <label>
-                        Reference solution files (private JSON)
-                        <textarea
-                          rows={5}
-                          value={form.solution}
-                          onChange={(e) =>
-                            setForm({ ...form, solution: e.target.value })
-                          }
-                          spellCheck={false}
-                        />
-                      </label>
-                      <label>
-                        Test runtime
-                        <select
-                          value={form.testMode}
-                          onChange={(e) =>
-                            setForm({ ...form, testMode: e.target.value })
-                          }
-                        >
-                          <option value="stdio">
-                            Standard input / output program
-                          </option>
-                          <option value="fixture">
-                            C/C++ main fixture per test
-                          </option>
-                        </select>
-                      </label>
-                      <TestCasesEditor
-                        tests={tests}
-                        onChange={setTests}
-                        fixture={form.testMode === "fixture"}
-                      />
-                      <label>
-                        Solution notes: algorithm, invariants, and test-ID
-                        coverage matrix
-                        <textarea
-                          rows={3}
-                          value={form.solutionNotes}
-                          onChange={(e) =>
-                            setForm({ ...form, solutionNotes: e.target.value })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Time complexity
-                        <input
-                          value={form.timeComplexity}
-                          onChange={(e) =>
-                            setForm({ ...form, timeComplexity: e.target.value })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Space complexity
-                        <input
-                          value={form.spaceComplexity}
-                          onChange={(e) =>
-                            setForm({
-                              ...form,
-                              spaceComplexity: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                    </details>
-                  )}
-                  <label>
-                    Time in minutes
-                    <input
-                      type="number"
-                      min={1}
-                      max={240}
-                      value={form.duration}
-                      onChange={(e) =>
-                        setForm({ ...form, duration: Number(e.target.value) })
-                      }
-                    />
-                  </label>
-                </div>
-              ) : (
-                <textarea
-                  aria-label="Question JSON or idea"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  rows={8}
-                  placeholder={
-                    workflow === "json"
-                      ? "Paste a complete question package"
-                      : "Paste an idea or the original question text"
-                  }
-                />
-              )}
-              <p className="small muted-text">
-                Ideas are saved even with AI disabled. Extracted fields require
-                your review before tests are authored.
-              </p>
+            </details>
+            <div className="authoring-action">
+              <div>
+                <p id="authoring-stage-help">
+                  {workflow === "form"
+                    ? missingBasics.length
+                      ? `Required to create a draft: ${missingBasics.join(", ")}.`
+                      : "Ready to create a private draft."
+                    : workflow === "json"
+                      ? "Creates a private draft for validation; it does not publish."
+                      : "Creates a private working draft."}
+                </p>
+                <small>
+                  {recoveryAvailable
+                    ? "Unsubmitted edits recover on this device."
+                    : "Local recovery is unavailable; copy this text before leaving."}
+                </small>
+              </div>
               <button
                 className="primary"
-                disabled={
-                  busy ||
-                  (workflow === "form"
-                    ? !form.title.trim() ||
-                      !form.prompt.trim() ||
-                      !form.topics.trim() ||
-                      !form.rubric.trim()
-                    : !input.trim())
-                }
+                type="button"
+                aria-describedby="authoring-stage-help"
+                disabled={!canStage}
                 onClick={() => void stage()}
               >
-                Create draft
+                {busy ? "Saving…" : "Create draft"}
+                {!busy && <kbd aria-hidden="true">⌘/Ctrl ↵</kbd>}
               </button>
             </div>
-          </section>
-          <section className="panel">
-            <div className="section-header">
-              <h2>Saved drafts</h2>
-              <button
-                className="icon-button"
-                aria-label="Refresh drafts"
-                onClick={() => void load().catch((e) => setError(message(e)))}
-              >
-                <RefreshCw size={15} />
-              </button>
-            </div>
-            {drafts.map((d) => (
-              <button
-                key={d.id}
-                className={`question-row ${selected?.id === d.id ? "selected" : ""}`}
-                onClick={() => void choose(d)}
-              >
-                <span className="row-main">
-                  <strong>
-                    {String(
-                      d.package?.title ?? d.idea ?? "Invalid package",
-                    ).slice(0, 65)}
-                  </strong>
-                  <small>{readable(d.status)}</small>
-                </span>
-              </button>
-            ))}
-            {!drafts.length && (
-              <div className="empty">No unpublished drafts yet.</div>
-            )}
-          </section>
-        </aside>
-        <section className="panel">
+          </div>
+        </section>
+        <section className="panel authoring-drafts">
+          <div className="section-header">
+            <h2>Saved drafts</h2>
+            <button
+              className="icon-button"
+              aria-label="Refresh drafts"
+              onClick={() => void load().catch((e) => setError(message(e)))}
+            >
+              <RefreshCw size={15} />
+            </button>
+          </div>
+          {drafts.map((d) => (
+            <button
+              key={d.id}
+              className={`question-row ${selected?.id === d.id ? "selected" : ""}`}
+              disabled={pending || busy}
+              aria-current={
+                view === "review" && selected?.id === d.id ? "true" : undefined
+              }
+              onClick={() => {
+                setStageNotice("");
+                void choose(d);
+              }}
+            >
+              <span className="row-main">
+                <strong>
+                  {String(
+                    d.package?.title ?? d.idea ?? "Invalid package",
+                  ).slice(0, 65)}
+                </strong>
+                <small>{readable(d.status)}</small>
+              </span>
+            </button>
+          ))}
+          {!drafts.length && (
+            <div className="empty">No unpublished drafts yet.</div>
+          )}
+        </section>
+        <section className="panel authoring-review" hidden={view !== "review"}>
           <div className="section-header">
             <div>
-              <h2>{selected ? "Review draft" : "Draft workspace"}</h2>
+              <h2 tabIndex={-1} ref={reviewHeading}>
+                {selected ? "Review draft" : "Draft workspace"}
+              </h2>
               <p>
                 {selected
                   ? `${selected.id} · ${readable(selected.status)}`
                   : "Select a draft to review and publish it."}
               </p>
             </div>
-            <ShieldCheck size={20} />
+            <button
+              type="button"
+              onClick={() => {
+                setStageNotice("");
+                setView("create");
+              }}
+            >
+              <Plus size={15} /> New draft
+            </button>
           </div>
           {selected ? (
             <div className="setup-form">
+              {stageNotice && (
+                <p role="status" className="authoring-support">
+                  {stageNotice}
+                </p>
+              )}
+              {reviewPackage && (
+                <section
+                  className="authoring-preview"
+                  aria-label="Question preview"
+                >
+                  <p className="authoring-kicker">What the learner sees</p>
+                  <h3>{String(reviewPackage.title ?? "Untitled question")}</h3>
+                  <p>
+                    {[
+                      reviewPackage.type,
+                      reviewPackage.difficulty,
+                      reviewPackage.duration_minutes != null
+                        ? `${reviewPackage.duration_minutes} min`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .map(String)
+                      .join(" · ")}
+                  </p>
+                  <div className="authoring-preview-text">
+                    {String(reviewPackage.prompt ?? "")}
+                  </div>
+                </section>
+              )}
               {!!selected.extraction && (
                 <div>
                   <h3>Extracted information</h3>
@@ -765,28 +1038,27 @@ export function AuthoringPage({
                   </button>
                 </div>
               )}
-              <label>
-                Authoring package · includes protected material
-                <textarea
-                  className="code-input"
-                  rows={19}
-                  value={source}
-                  onChange={(e) => {
-                    setSource(e.target.value);
-                    setApproved(false);
-                  }}
-                  readOnly={selected.status === "published" || pending}
-                  spellCheck={false}
+              <details>
+                <summary>
+                  Edit the full package (includes protected material)
+                </summary>
+                <label>
+                  Authoring package · includes protected material
+                  <textarea
+                    className="code-input"
+                    rows={19}
+                    value={source}
+                    onChange={(e) => editReview(e.target.value)}
+                    readOnly={selected.status === "published" || pending}
+                    spellCheck={false}
+                  />
+                </label>
+                <EditablePreviewTests
+                  source={source}
+                  disabled={selected.status === "published" || pending}
+                  onChange={editReview}
                 />
-              </label>
-              <EditablePreviewTests
-                source={source}
-                disabled={selected.status === "published" || pending}
-                onChange={(value) => {
-                  setSource(value);
-                  setApproved(false);
-                }}
-              />
+              </details>
               {selected.errors?.length > 0 && (
                 <div className="error-banner">
                   <ul>

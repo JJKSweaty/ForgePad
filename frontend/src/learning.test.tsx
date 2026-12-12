@@ -525,3 +525,52 @@ it("jumps to a roadmap chapter without losing direct exercise actions", async ()
   await user.click(screen.getByRole("button", { name: /Timer rollover/ }));
   expect(practice).toHaveBeenCalledWith("timer-rollover", undefined);
 });
+
+it("uses the direct JSON import entry, recovers discarded-dialog text, and publishes only after preview", async () => {
+  const user = userEvent.setup();
+  localStorage.removeItem("forgepad.authoring.import.v1");
+  post
+    .mockResolvedValueOnce({
+      valid: true,
+      token: "checked",
+      question,
+      errors: [],
+    })
+    .mockResolvedValueOnce({});
+  const refresh = vi.fn().mockResolvedValue(undefined);
+  render(
+    <QuestionBank questions={[]} onPractice={vi.fn()} refresh={refresh} />,
+  );
+  const entry = screen.getByRole("button", { name: "Import JSON" });
+  entry.focus();
+  await user.keyboard("{Enter}");
+  const source = screen.getByLabelText("Question JSON");
+  expect(document.activeElement).toBe(source);
+  fireEvent.change(source, { target: { value: "not a package" } });
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  expect(await screen.findByText(/This is not valid JSON/)).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
+  const text = '{"id":"checked-question"}';
+  fireEvent.change(source, { target: { value: text } });
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(entry));
+  await user.keyboard("{Enter}");
+  expect(
+    (screen.getByLabelText("Question JSON") as HTMLTextAreaElement).value,
+  ).toBe(text);
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  const preview = await screen.findByRole("heading", {
+    name: "Validation passed",
+  });
+  expect(document.activeElement).toBe(preview);
+  expect(post).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "Confirm and publish" }));
+  expect(
+    await screen.findByRole("heading", { name: "Question published" }),
+  ).toBeTruthy();
+  expect(post).toHaveBeenLastCalledWith("/imports/publish", {
+    token: "checked",
+  });
+  expect(localStorage.getItem("forgepad.authoring.import.v1")).toBeNull();
+  expect(refresh).toHaveBeenCalledTimes(1);
+});

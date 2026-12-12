@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthoringPage } from "./AuthoringPage";
 const { api, post } = vi.hoisted(() => ({ api: vi.fn(), post: vi.fn() }));
@@ -74,4 +74,63 @@ it("stages a complete manual question for editable review without publishing it"
   expect(post.mock.calls.some(([path]) => path.includes("publish"))).toBe(
     false,
   );
+});
+
+it("recovers a long manually typed prompt after leaving the composer", async () => {
+  api.mockResolvedValue([]);
+  const view = render(
+    <AuthoringPage questions={[]} refresh={async () => {}} />,
+  );
+  expect(
+    screen.getByText(
+      /Required to create a draft: title, question, topics, answer criteria/,
+    ),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: "Create draft" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  const title = screen.getByLabelText("Title", { exact: true });
+  const user = userEvent.setup();
+  title.focus();
+  await user.keyboard("Ownership and memory ordering");
+  await user.tab();
+  const prompt = screen.getByLabelText("Question", { exact: true });
+  expect(document.activeElement).toBe(prompt);
+  const long =
+    "Who owns the DMA buffer?\n" +
+    "State your assumptions and invariants. ".repeat(120);
+  fireEvent.change(prompt, { target: { value: long } });
+  view.unmount();
+  render(<AuthoringPage questions={[]} refresh={async () => {}} />);
+  expect(
+    (screen.getByLabelText("Question", { exact: true }) as HTMLTextAreaElement)
+      .value,
+  ).toBe(long);
+  expect(
+    (screen.getByLabelText("Title", { exact: true }) as HTMLInputElement).value,
+  ).toBe("Ownership and memory ordering");
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("recovers valid fields even if local composer data has the wrong shape", () => {
+  api.mockResolvedValue([]);
+  localStorage.setItem(
+    "forgepad.authoring.composer.v1",
+    JSON.stringify({
+      form: { title: "Keep this title", prompt: null, type: "coding" },
+      inputs: null,
+      tests: [null, { id: "bad" }],
+      workflow: "unknown",
+    }),
+  );
+  render(<AuthoringPage questions={[]} refresh={async () => {}} />);
+  expect(
+    (screen.getByLabelText("Title", { exact: true }) as HTMLInputElement).value,
+  ).toBe("Keep this title");
+  expect(
+    (screen.getByLabelText("Question", { exact: true }) as HTMLTextAreaElement)
+      .value,
+  ).toBe("");
+  expect(screen.queryByText("Visible test 1")).toBeNull();
 });
