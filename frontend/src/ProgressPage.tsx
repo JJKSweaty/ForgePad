@@ -106,7 +106,10 @@ export function ProgressPage({
   return (
     <div className="page learning-page">
       <div className="page-heading compact-heading">
-        <h1>Progress</h1>
+        <div>
+          <span className="progress-eyebrow">Practice record</span>
+          <h1>Progress</h1>
+        </div>
         <div className="button-row">
           <button className="text-button" onClick={onDashboard}>
             Activity overview <ArrowRight size={14} />
@@ -149,12 +152,15 @@ export function ProgressPage({
           </div>
         ))}
       </section>
-      <p className="muted-text compact-note">
-        Attempts, passes and completed questions are all-time totals. Completed
-        questions are unique questions with passing tests or a confident self
-        assessment. Reviews due counts questions whose latest scheduled review
-        is due now; viewing an old attempt is separate.
-      </p>
+      <details className="record-definitions">
+        <summary>How totals work</summary>
+        <p className="muted-text compact-note">
+          Attempts, passes and completed questions are all-time totals.
+          Completed questions are unique questions with passing tests or a
+          confident self assessment. Reviews due counts questions whose latest
+          scheduled review is due now; viewing an old attempt is separate.
+        </p>
+      </details>
       {!progress.attempts.length && (
         <div className="compact-empty">
           <strong>Build your learning record</strong>
@@ -167,86 +173,94 @@ export function ProgressPage({
           </button>
         </div>
       )}
-      <section
-        className="learning-section"
-        aria-labelledby="review-queue-title"
-      >
-        <div className="section-header">
-          <h2 id="review-queue-title">
-            Review queue <small>{progress.due_reviews.length} due</small>
-          </h2>
-        </div>
-        {progress.due_reviews.map((r, i) => {
-          const id = typeof r === "string" ? r : (r.question_id ?? r.id ?? "");
-          return (
-            <div className="review-row" key={`${id}-${i}`}>
-              <div>
-                <strong>
-                  {typeof r === "string"
-                    ? title(id)
-                    : (r.title ?? r.question_title ?? title(id))}
-                </strong>
-                <small>
-                  {typeof r !== "string" && (
-                    <>
-                      {r.topics?.join(" · ")} ·{" "}
-                      {readable(r.previous_result ?? "Recorded")} ·{" "}
-                      {shortDate(r.last_attempted_at, timezone)}
-                    </>
-                  )}
-                </small>
-                <p>
-                  {typeof r !== "string" && (r.reason ?? "Scheduled review")}
-                </p>
-              </div>
-              <button onClick={() => onPractice(id)}>Practice again</button>
+      {(progress.attempts.length > 0 ||
+        progress.due_reviews.length > 0 ||
+        progress.weak_topics.length > 0) && (
+        <div className="review-columns">
+          <section
+            className="learning-section"
+            aria-labelledby="review-queue-title"
+          >
+            <div className="section-header">
+              <h2 id="review-queue-title">
+                Review queue <small>{progress.due_reviews.length} due</small>
+              </h2>
             </div>
-          );
-        })}
-        {!progress.due_reviews.length && (
-          <p className="muted-text compact-note">
-            No reviews due
-            {progress.attempts.length
-              ? ". Your next review follows the saved assessment schedule."
-              : " yet."}
-          </p>
-        )}
-      </section>
-      <section className="learning-section">
-        <div className="section-header">
-          <h2>Topics to revisit</h2>
+            {progress.due_reviews.map((r, i) => {
+              const id =
+                typeof r === "string" ? r : (r.question_id ?? r.id ?? "");
+              return (
+                <div className="review-row" key={`${id}-${i}`}>
+                  <div>
+                    <strong>
+                      {typeof r === "string"
+                        ? title(id)
+                        : (r.title ?? r.question_title ?? title(id))}
+                    </strong>
+                    <small>
+                      {typeof r !== "string" && (
+                        <>
+                          {r.topics?.join(" · ")} ·{" "}
+                          {readable(r.previous_result ?? "Recorded")} ·{" "}
+                          {shortDate(r.last_attempted_at, timezone)}
+                        </>
+                      )}
+                    </small>
+                    <p>
+                      {typeof r !== "string" &&
+                        (r.reason ?? "Scheduled review")}
+                    </p>
+                  </div>
+                  <button onClick={() => onPractice(id)}>Practice again</button>
+                </div>
+              );
+            })}
+            {!progress.due_reviews.length && (
+              <p className="muted-text compact-note">
+                No reviews due
+                {progress.attempts.length
+                  ? ". Your next review follows the saved assessment schedule."
+                  : " yet."}
+              </p>
+            )}
+          </section>
+          <section className="learning-section">
+            <div className="section-header">
+              <h2>Topics to revisit</h2>
+            </div>
+            <div className="topic-evidence-list">
+              {progress.weak_topics.map((t) => {
+                const topic = typeof t === "string" ? t : t.topic;
+                const count =
+                  typeof t === "string" ? 0 : (t.needs_review ?? t.count ?? 0);
+                return (
+                  <button
+                    key={topic}
+                    className="topic-evidence"
+                    onClick={() => onBrowse(topic)}
+                  >
+                    <strong>{topic}</strong>
+                    <small>
+                      {count
+                        ? `${count} unsuccessful or uncertain assessment${count === 1 ? "" : "s"}`
+                        : "Recorded review evidence"}
+                    </small>
+                    <ArrowRight size={14} />
+                  </button>
+                );
+              })}
+              {!progress.weak_topics.length && (
+                <p className="muted-text compact-note">
+                  No learning gaps established from recorded assessments.{" "}
+                  <button className="text-button" onClick={() => onBrowse()}>
+                    Browse questions
+                  </button>
+                </p>
+              )}
+            </div>
+          </section>
         </div>
-        <div className="topic-evidence-list">
-          {progress.weak_topics.map((t) => {
-            const topic = typeof t === "string" ? t : t.topic;
-            const count =
-              typeof t === "string" ? 0 : (t.needs_review ?? t.count ?? 0);
-            return (
-              <button
-                key={topic}
-                className="topic-evidence"
-                onClick={() => onBrowse(topic)}
-              >
-                <strong>{topic}</strong>
-                <small>
-                  {count
-                    ? `${count} unsuccessful or uncertain assessment${count === 1 ? "" : "s"}`
-                    : "Recorded review evidence"}
-                </small>
-                <ArrowRight size={14} />
-              </button>
-            );
-          })}
-          {!progress.weak_topics.length && (
-            <p className="muted-text compact-note">
-              No learning gaps established from recorded assessments.{" "}
-              <button className="text-button" onClick={() => onBrowse()}>
-                Browse questions
-              </button>
-            </p>
-          )}
-        </div>
-      </section>
+      )}
       <section className="learning-section">
         <div className="section-header">
           <h2>Practice goals</h2>
@@ -323,190 +337,192 @@ export function ProgressPage({
           </button>
         </form>
       </section>
-      <section className="learning-section">
-        <div className="section-header">
-          <h2>
-            Attempt history <small>{history.length} results</small>
-          </h2>
-        </div>
-        {progress.attempts.length > 0 && (
-          <div className="history-filters filters">
-            <input
-              aria-label="Filter history by question"
-              placeholder="Question…"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(0);
-              }}
-            />
-            <select
-              aria-label="Filter attempt result"
-              value={result}
-              onChange={(e) => {
-                setResult(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All results</option>
-              <option value="passed">Passed tests</option>
-              <option value="failed">Unsuccessful tests</option>
-              <option value="self">Self assessment</option>
-            </select>
-            <select
-              aria-label="Filter attempt type"
-              value={type}
-              onChange={(e) => {
-                setType(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All types</option>
-              {[...new Set(progress.attempts.map(attemptType))]
-                .filter(Boolean)
-                .map((t) => (
-                  <option key={t} value={t}>
-                    {readable(t)}
-                  </option>
-                ))}
-            </select>
-            <select
-              aria-label="Attempt date range"
-              value={after ? "since" : "all"}
-              onChange={(e) => {
-                setAfter(
-                  e.target.value === "since"
-                    ? calendarDate(new Date().toISOString(), timezone)
-                    : "",
-                );
-                setPage(0);
-              }}
-            >
-              <option value="all">All dates</option>
-              <option value="since">Since date</option>
-            </select>
-            {after && (
-              <label>
-                Since{" "}
-                <input
-                  type="date"
-                  aria-label="Attempts since"
-                  value={after}
-                  onChange={(e) => {
-                    setAfter(e.target.value);
-                    setPage(0);
-                  }}
-                />
-              </label>
-            )}
-            {(query || result || type || after) && (
-              <button
-                onClick={() => {
-                  setQuery("");
-                  setResult("");
-                  setType("");
-                  setAfter("");
+      {progress.attempts.length > 0 && (
+        <section className="learning-section">
+          <div className="section-header">
+            <h2>
+              Attempt history <small>{history.length} results</small>
+            </h2>
+          </div>
+          {progress.attempts.length > 0 && (
+            <div className="history-filters filters">
+              <input
+                aria-label="Filter history by question"
+                placeholder="Question…"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(0);
+                }}
+              />
+              <select
+                aria-label="Filter attempt result"
+                value={result}
+                onChange={(e) => {
+                  setResult(e.target.value);
                   setPage(0);
                 }}
               >
-                Clear filters
-              </button>
-            )}
-          </div>
-        )}
-        <p className="muted-text compact-note" role="status">
-          {history.length} of {progress.attempts.length} attempts ·{" "}
-          {after ? `Since ${after} (inclusive)` : "All dates"} · {timezone}
-        </p>
-        <p className="history-scroll-hint">
-          Scroll horizontally for all attempt details.
-        </p>
-        <div
-          className="table-scroll"
-          role="region"
-          aria-label="Attempt history details"
-          tabIndex={0}
-        >
-          <table className="history-table">
-            <thead>
-              <tr>
-                <th>Question</th>
-                <th>Outcome</th>
-                <th>Type / language</th>
-                <th>Duration</th>
-                <th>Submitted</th>
-                <th>
-                  <span className="sr-only">Attempt details</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.slice(current * 30, current * 30 + 30).map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    <strong>
-                      {a.question_title ?? a.title ?? title(a.question_id)}
-                    </strong>
-                    <small>Version {a.question_version ?? "—"}</small>
-                  </td>
-                  <td>{readable(attemptOutcome(a))}</td>
-                  <td>
-                    {readable(
-                      a.language && a.language !== "independent"
-                        ? a.language
-                        : attemptType(a),
-                    )}
-                  </td>
-                  <td>
-                    {a.duration_seconds != null
-                      ? `${Math.round(a.duration_seconds / 60)} min`
-                      : "Not recorded"}
-                  </td>
-                  <td>
-                    <time dateTime={a.created_at}>
-                      {shortDate(a.created_at, timezone)}
-                    </time>
-                  </td>
-                  <td>
-                    <button
-                      className="text-button"
-                      onClick={() => void inspect(a)}
-                    >
-                      View attempt
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!history.length && (
-          <p className="muted-text compact-note">
-            {progress.attempts.length
-              ? "No attempts match these filters."
-              : "Submitted work is preserved here with its question version."}
+                <option value="">All results</option>
+                <option value="passed">Passed tests</option>
+                <option value="failed">Unsuccessful tests</option>
+                <option value="self">Self assessment</option>
+              </select>
+              <select
+                aria-label="Filter attempt type"
+                value={type}
+                onChange={(e) => {
+                  setType(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="">All types</option>
+                {[...new Set(progress.attempts.map(attemptType))]
+                  .filter(Boolean)
+                  .map((t) => (
+                    <option key={t} value={t}>
+                      {readable(t)}
+                    </option>
+                  ))}
+              </select>
+              <select
+                aria-label="Attempt date range"
+                value={after ? "since" : "all"}
+                onChange={(e) => {
+                  setAfter(
+                    e.target.value === "since"
+                      ? calendarDate(new Date().toISOString(), timezone)
+                      : "",
+                  );
+                  setPage(0);
+                }}
+              >
+                <option value="all">All dates</option>
+                <option value="since">Since date</option>
+              </select>
+              {after && (
+                <label>
+                  Since{" "}
+                  <input
+                    type="date"
+                    aria-label="Attempts since"
+                    value={after}
+                    onChange={(e) => {
+                      setAfter(e.target.value);
+                      setPage(0);
+                    }}
+                  />
+                </label>
+              )}
+              {(query || result || type || after) && (
+                <button
+                  onClick={() => {
+                    setQuery("");
+                    setResult("");
+                    setType("");
+                    setAfter("");
+                    setPage(0);
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
+          <p className="muted-text compact-note" role="status">
+            {history.length} of {progress.attempts.length} attempts ·{" "}
+            {after ? `Since ${after} (inclusive)` : "All dates"} · {timezone}
           </p>
-        )}
-        {pages > 1 && (
-          <nav className="pagination" aria-label="Attempt pages">
-            <button
-              disabled={current === 0}
-              onClick={() => setPage(current - 1)}
-            >
-              Previous
-            </button>
-            <span>
-              {current + 1} / {pages}
-            </span>
-            <button
-              disabled={current + 1 === pages}
-              onClick={() => setPage(current + 1)}
-            >
-              Next
-            </button>
-          </nav>
-        )}
-      </section>
+          <p className="history-scroll-hint">
+            Scroll horizontally for all attempt details.
+          </p>
+          <div
+            className="table-scroll"
+            role="region"
+            aria-label="Attempt history details"
+            tabIndex={0}
+          >
+            <table className="history-table">
+              <thead>
+                <tr>
+                  <th>Question</th>
+                  <th>Outcome</th>
+                  <th>Type / language</th>
+                  <th>Duration</th>
+                  <th>Submitted</th>
+                  <th>
+                    <span className="sr-only">Attempt details</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.slice(current * 30, current * 30 + 30).map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      <strong>
+                        {a.question_title ?? a.title ?? title(a.question_id)}
+                      </strong>
+                      <small>Version {a.question_version ?? "—"}</small>
+                    </td>
+                    <td>{readable(attemptOutcome(a))}</td>
+                    <td>
+                      {readable(
+                        a.language && a.language !== "independent"
+                          ? a.language
+                          : attemptType(a),
+                      )}
+                    </td>
+                    <td>
+                      {a.duration_seconds != null
+                        ? `${Math.round(a.duration_seconds / 60)} min`
+                        : "Not recorded"}
+                    </td>
+                    <td>
+                      <time dateTime={a.created_at}>
+                        {shortDate(a.created_at, timezone)}
+                      </time>
+                    </td>
+                    <td>
+                      <button
+                        className="text-button"
+                        onClick={() => void inspect(a)}
+                      >
+                        View attempt
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!history.length && (
+            <p className="muted-text compact-note">
+              {progress.attempts.length
+                ? "No attempts match these filters."
+                : "Submitted work is preserved here with its question version."}
+            </p>
+          )}
+          {pages > 1 && (
+            <nav className="pagination" aria-label="Attempt pages">
+              <button
+                disabled={current === 0}
+                onClick={() => setPage(current - 1)}
+              >
+                Previous
+              </button>
+              <span>
+                {current + 1} / {pages}
+              </span>
+              <button
+                disabled={current + 1 === pages}
+                onClick={() => setPage(current + 1)}
+              >
+                Next
+              </button>
+            </nav>
+          )}
+        </section>
+      )}
       {selected && (
         <RecordDialog
           title={

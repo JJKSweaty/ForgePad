@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
-  BookOpen,
   Clock,
   Code2,
-  Play,
   Timer,
   MessagesSquare,
   ListFilter,
@@ -21,6 +19,7 @@ import type {
   DashboardData,
   GitHubStatus,
 } from "./dashboardData";
+import { PathSignal } from "./PathSignal";
 import { Heatmap } from "./Heatmap";
 import { EmptyState, PageHeader, ProgressMeter } from "./ui";
 export function Dashboard({
@@ -177,19 +176,7 @@ export function Dashboard({
     upcomingReviews.length > 0 || weak.length > 0 || goals.length > 0;
   return (
     <div className="page dashboard-page">
-      <PageHeader
-        title="Dashboard"
-        action={
-          <time className="dashboard-date" dateTime={data.today}>
-            {new Intl.DateTimeFormat(undefined, {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
-              timeZone: timezone,
-            }).format(new Date())}
-          </time>
-        }
-      />
+      <h1 className="sr-only">Dashboard</h1>
       {error && (
         <div className="error-banner" role="alert">
           {error}
@@ -200,6 +187,14 @@ export function Dashboard({
         <section className="continue-practice" aria-labelledby="continue-title">
           <div className="continue-copy">
             <div className="section-kicker">
+              <time className="dashboard-date" dateTime={data.today}>
+                {new Intl.DateTimeFormat(undefined, {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  timeZone: "UTC",
+                }).format(new Date(data.today + "T12:00:00Z"))}
+              </time>
               {c.kind === "session"
                 ? "Mock interview"
                 : c.kind === "draft"
@@ -238,7 +233,6 @@ export function Dashboard({
               disabled={continuing}
               onClick={() => void continuePractice()}
             >
-              <Play size={14} />
               {continuing
                 ? "Opening…"
                 : resume
@@ -246,6 +240,7 @@ export function Dashboard({
                   : q
                     ? "Start Practice"
                     : "Browse questions"}
+              <ArrowRight size={16} />
             </button>
             {c.last_activity_at && (
               <span>Last active {shortDate(c.last_activity_at, timezone)}</span>
@@ -272,10 +267,8 @@ export function Dashboard({
           </div>
           {path ? (
             <>
-              <h3>
-                <BookOpen size={16} />
-                {path.title}
-              </h3>
+              <h3>{path.title}</h3>
+              <PathSignal path={path} current={q?.id} />
               <ProgressMeter
                 value={path.completion_percent}
                 label={`${path.title} completion`}

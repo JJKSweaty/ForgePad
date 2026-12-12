@@ -220,6 +220,9 @@
   padding: 7px 0;
   margin: 12px 0 21px;
 }
+.instrument-roadmaps .roadmap-steps {
+  padding: 0;
+}
 .instrument-roadmaps .roadmap-steps .topic-node {
   border: 0;
   border-radius: 0;
@@ -236,6 +239,8 @@
   min-height: 55px;
 }
 .instrument-roadmaps .topic-node-heading > .topic-node-marker {
+  position: static;
+  flex: 0 0 27px;
   width: 27px;
   height: 27px;
   border: 0;
@@ -251,6 +256,8 @@
   gap: 10px;
 }
 .instrument-roadmaps .roadmap-step .step-number {
+  position: static;
+  flex: 0 0 27px;
   width: 27px;
   height: 27px;
 }
