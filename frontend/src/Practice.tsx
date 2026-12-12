@@ -43,6 +43,16 @@ import type { Draft, Question, Run } from "./api";
 import "./practice-instrument.css";
 const Editor = lazy(() => import("./CodeEditor"));
 type Checkpoint = Draft & { at: string };
+// Checkpoints can serialize headers before source files. Keep a valid tab,
+// otherwise use the same source-first choice as a freshly opened question.
+function draftTab(files: Draft["files"], previous = "") {
+  const names = Object.keys(files);
+  return names.includes(previous)
+    ? previous
+    : (names.find((name) => /\.(?:c|cpp|cc|cxx)$/i.test(name)) ??
+        names[0] ??
+        "");
+}
 function navigateTabs(event: ReactKeyboardEvent<HTMLDivElement>) {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   const tabs = [
@@ -247,11 +257,7 @@ export default function Practice({
         setFiles(next.files);
         setLegacyAnswer(next.answer);
         setWorkspace(next.written_workspace ?? undefined);
-        setActiveFile(
-          Object.keys(next.files).find((name) => /\.(c|cpp|cc)$/.test(name)) ??
-            Object.keys(next.files)[0] ??
-            "",
-        );
+        setActiveFile(draftTab(next.files));
         draft.current = next;
         savedAt.current = d.updated_at ?? null;
         savedContent.current = JSON.stringify(next);
@@ -364,15 +370,7 @@ export default function Practice({
             setFiles(next.files);
             setLegacyAnswer(next.answer);
             setWorkspace(next.written_workspace ?? undefined);
-            setActiveFile((previous) =>
-              previous in next.files
-                ? previous
-                : (Object.keys(next.files).find((name) =>
-                    /\.(c|cpp|cc)$/.test(name),
-                  ) ??
-                  Object.keys(next.files)[0] ??
-                  ""),
-            );
+            setActiveFile((previous) => draftTab(next.files, previous));
           } else setExternalDraft(latest);
         })
         .catch((e) => {
@@ -913,7 +911,9 @@ export default function Practice({
                 setFiles(recoveryDraft.files);
                 setLegacyAnswer(recoveryDraft.answer);
                 setWorkspace(recoveryDraft.written_workspace ?? undefined);
-                setActiveFile(Object.keys(recoveryDraft.files)[0] ?? "");
+                setActiveFile((previous) =>
+                  draftTab(recoveryDraft.files, previous),
+                );
                 setRecoveryDraft(null);
               }}
             >
@@ -946,13 +946,7 @@ export default function Practice({
                     undefined,
                 );
                 setActiveFile((previous) =>
-                  previous in externalDraft.files
-                    ? previous
-                    : (Object.keys(externalDraft.files).find((name) =>
-                        /\.(c|cpp|cc)$/.test(name),
-                      ) ??
-                      Object.keys(externalDraft.files)[0] ??
-                      ""),
+                  draftTab(externalDraft.files, previous),
                 );
                 setExternalDraft(null);
                 setError("");
@@ -1629,7 +1623,7 @@ export default function Practice({
                     setFiles(next.files);
                     setLegacyAnswer(next.answer);
                     setWorkspace(next.written_workspace ?? undefined);
-                    setActiveFile(Object.keys(next.files)[0] ?? "");
+                    setActiveFile((previous) => draftTab(next.files, previous));
                     setResetConfirm(false);
                     setShowCheckpoint(false);
                   }}
