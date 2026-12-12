@@ -1,0 +1,216 @@
+/* The instrument rail stays anchored while the work surface changes. */
+:root {
+  --radius-lg: 8px;
+  --radius-md: 6px;
+}
+.app .sidebar {
+  width: var(--sidebar-width);
+  padding: 72px 6px 12px;
+  background: var(--sidebar);
+}
+.app:not(.sidebar-hidden) .main-shell {
+  margin-left: var(--sidebar-width);
+  width: calc(100% - var(--sidebar-width));
+}
+.app > .sidebar-toggle {
+  top: 6px;
+  left: 18px;
+  border: 0;
+  background: transparent;
+}
+.app .sidebar nav {
+  margin: 0;
+  gap: 8px;
+}
+.app .sidebar .nav-item {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-height: 62px;
+  gap: 7px;
+  justify-content: center;
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 530;
+  letter-spacing: -0.12px;
+  border-radius: 6px;
+  position: relative;
+}
+.app .sidebar .nav-item span {
+  display: block;
+}
+.app .sidebar .nav-item svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.7;
+}
+.app .sidebar .nav-item:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+.app .sidebar .nav-item.active {
+  background: var(--panel);
+  color: var(--text);
+}
+.app .sidebar .nav-item.active svg {
+  color: var(--accent);
+}
+.app .sidebar .nav-item.active::before {
+  content: "";
+  position: absolute;
+  background: var(--accent);
+  width: 3px;
+  height: 24px;
+  left: -6px;
+  top: calc(50% - 12px);
+}
+.app .sidebar-bottom {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 0 0;
+}
+.app .sidebar-bottom .nav-item {
+  min-height: 44px;
+  flex: 0 0 44px;
+}
+.app .sidebar-bottom .nav-item span {
+  display: none;
+}
+.app .sidebar-bottom .appearance-toggle {
+  min-height: 44px;
+  color: var(--muted);
+}
+.app .topbar,
+.app:has(.practice-page) .topbar {
+  min-height: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  padding: 0 clamp(18px, 3vw, 48px);
+  background: var(--bg);
+  gap: 12px;
+}
+.app.sidebar-hidden .topbar {
+  padding-left: calc(var(--sidebar-width) / 2 + 34px);
+}
+.topbar .breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.topbar .brand {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 17px;
+  letter-spacing: -0.75px;
+  font-weight: 680;
+  min-height: 36px;
+}
+.topbar .brand svg {
+  color: var(--accent);
+}
+.topbar .breadcrumbs > svg {
+  color: var(--border-strong);
+}
+.topbar .breadcrumbs strong {
+  font-size: 13px;
+  font-weight: 470;
+  color: var(--muted);
+}
+.topbar .search-trigger {
+  border: 1px solid var(--border);
+  background: var(--input);
+  border-radius: 6px;
+  font-weight: 420;
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+  gap: 8px;
+}
+.topbar .search-trigger kbd {
+  background: none;
+  border: 0;
+  font: 11px var(--instrument-mono);
+  margin-left: 32px;
+}
+.topbar .runner-status {
+  font-size: 12px;
+  font-weight: 470;
+  color: var(--muted);
+}
+.topbar .runner-status .status-dot {
+  width: 6px;
+  height: 6px;
+}
+.topbar .topbar-actions {
+  gap: 8px;
+}
+.app .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+  border-radius: 6px;
+}
+.app .primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent), var(--text) 12%);
+}
+.app .practice-hub-header {
+  background: var(--bg);
+}
+@media (max-width: 850px) {
+  :root {
+    --sidebar-width: 64px;
+  }
+  .app > .sidebar-toggle {
+    left: 10px;
+  }
+  .app .sidebar-bottom {
+    flex-direction: column;
+  }
+  .app .sidebar nav .nav-item span {
+    display: none;
+  }
+  .app .sidebar nav .nav-item {
+    min-height: 46px;
+  }
+  .topbar .search-trigger kbd {
+    margin-left: 0;
+  }
+}
+@media (max-width: 670px) {
+  .topbar .breadcrumbs strong,
+  .topbar .breadcrumbs > svg,
+  .topbar .search-trigger kbd,
+  .topbar .search-trigger span {
+    display: none;
+  }
+  .topbar .search-trigger {
+    min-width: 34px;
+  }
+  .app .topbar,
+  .app:has(.practice-page) .topbar {
+    padding-right: 8px;
+    padding-left: 12px;
+    gap: 4px;
+  }
+  .app.sidebar-hidden .topbar {
+    padding-left: 62px;
+  }
+  .topbar .topbar-actions {
+    gap: 3px;
+  }
+}
+@media (max-width: 500px) {
+  .topbar .runner-status {
+    font-size: 11px;
+    padding: 2px 4px;
+  }
+  .topbar .brand span {
+    display: none;
+  }
+}

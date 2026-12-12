@@ -1,30 +1,30 @@
-/* Neutral surfaces follow Radix Gray: https://www.radix-ui.com/colors */
+/* Ink and paper surfaces; copper marks interactive controls and activity. */
 :root {
-  --bg: #111111;
-  --sidebar: #181818;
-  --panel: #1b1b1b;
-  --panel-hover: #222222;
-  --surface-2: #222222;
-  --input: #161616;
-  --text: #eeeeee;
-  --text-secondary: #cecece;
-  --muted: #b4b4b4;
-  --border: #3a3a3a;
-  --border-strong: #606060;
-  --accent: #b0a9ff;
-  --accent-bg: #242039;
+  --bg: #151515;
+  --sidebar: #101110;
+  --panel: #1c1d1b;
+  --panel-hover: #252623;
+  --surface-2: #252623;
+  --input: #191a18;
+  --text: #f3f2ea;
+  --text-secondary: #d7d6cd;
+  --muted: #a6a79e;
+  --border: #353732;
+  --border-strong: #63655c;
+  --accent: #ff9960;
+  --accent-bg: #37261b;
   --danger: #f0a09a;
   --success: #9ed1af;
   --success-bg: #1c2a20;
   --review: #e1bc79;
   --review-bg: #30271b;
-  --on-accent: #181328;
+  --on-accent: #26150a;
   --shadow: 0 16px 48px #0006;
-  --activity-0: #252525;
-  --activity-1: #34304e;
-  --activity-2: #50477e;
-  --activity-3: #7869ba;
-  --activity-4: #a79aeb;
+  --activity-0: #282a26;
+  --activity-1: #563521;
+  --activity-2: #87502d;
+  --activity-3: #c26734;
+  --activity-4: #ff9654;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -36,7 +36,9 @@
   --radius-md: 6px;
   --radius-lg: 9px;
   --control-height: 32px;
-  --sidebar-width: 208px;
+  --sidebar-width: 108px;
+  --instrument-mono:
+    "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --motion-fast: 110ms;
   --motion-medium: 180ms;
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
@@ -50,29 +52,29 @@
   font-variant-numeric: tabular-nums;
 }
 :root[data-theme="light"] {
-  --bg: #fcfcfc;
-  --sidebar: #f6f6f6;
+  --bg: #f8f8f8;
+  --sidebar: #eeece5;
   --panel: #fff;
-  --panel-hover: #f0f0f0;
-  --surface-2: #e8e8e8;
-  --input: #f9f9f9;
-  --text: #202020;
-  --text-secondary: #484848;
-  --muted: #646464;
-  --border: #dedede;
-  --border-strong: #bbbbbb;
-  --accent: #5546a6;
-  --accent-bg: #efedf8;
+  --panel-hover: #f0eee8;
+  --surface-2: #e6e4da;
+  --input: #fcfbf7;
+  --text: #1e201c;
+  --text-secondary: #41433b;
+  --muted: #62645b;
+  --border: #d8d7cd;
+  --border-strong: #a9aaa0;
+  --accent: #a13e0d;
+  --accent-bg: #f7e6d8;
   --danger: #a2352c;
   --success: #216a40;
   --success-bg: #edf6ef;
   --review: #81520d;
   --review-bg: #fbf2df;
   --on-accent: #ffffff;
-  --activity-0: #e8e8e8;
-  --activity-1: #ddd7f1;
-  --activity-2: #b8acdf;
-  --activity-3: #8d7bc7;
-  --activity-4: #62509f;
+  --activity-0: #e6e4da;
+  --activity-1: #f7d7be;
+  --activity-2: #eca46d;
+  --activity-3: #ca642c;
+  --activity-4: #983804;
   --shadow: 0 16px 48px #00000016;
 }

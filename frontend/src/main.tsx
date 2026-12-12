@@ -16,3 +16,4 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 import "./learning-workspace.css";
 
 import "./practice-studio.css";
+import "./instrument-shell.css";

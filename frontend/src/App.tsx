@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   ChevronRight,
-  CircuitBoard,
   Code2,
   LayoutDashboard,
   Moon,
@@ -378,18 +377,6 @@ export default function App() {
         )}
       </button>
       <aside className="sidebar" id="workspace-sidebar" hidden={sidebarHidden}>
-        <div className="sidebar-heading">
-          <button
-            className="brand"
-            onClick={() => navigate("dashboard")}
-            aria-label="ForgePad dashboard"
-          >
-            <span className="brand-mark">
-              <CircuitBoard size={22} />
-            </span>
-            <span>ForgePad</span>
-          </button>
-        </div>
         <nav aria-label="Main navigation">
           {navigation.map(({ id, label, icon: Icon }) => (
             <button
@@ -430,18 +417,38 @@ export default function App() {
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumbs">
-            <span>Workspace</span>
+            <button
+              className="brand"
+              onClick={() => navigate("dashboard")}
+              aria-label="ForgePad dashboard"
+            >
+              <svg
+                width="25"
+                height="25"
+                viewBox="0 0 32 32"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M3 4h27l-5 6H3zm0 9h19l-5 6H3zm0 9h11l-6 7H3z" />
+              </svg>
+              <span>ForgePad</span>
+            </button>
             <ChevronRight size={13} />
             <strong>{title}</strong>
           </div>
           <div className="topbar-actions">
-            <button className="search-trigger" onClick={() => setSearch(true)}>
+            <button
+              className="search-trigger"
+              aria-label="Search"
+              onClick={() => setSearch(true)}
+            >
               <Search size={14} />
               <span>Search</span>
               <kbd>⌘ K</kbd>
             </button>
             <button
               className="runner-status"
+              title="Runner settings"
               onClick={() => settings("compiler")}
             >
               <span
