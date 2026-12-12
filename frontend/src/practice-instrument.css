@@ -1,0 +1,275 @@
+/* Flat source/brief rails and run blocks; scoped to the practice workbench. */
+.practice-page.practice-instrument {
+  --workbench-panel: color-mix(in srgb, var(--panel) 94%, var(--text));
+  --workbench-selection: color-mix(in srgb, var(--panel) 91%, var(--accent));
+  --workbench-index: color-mix(in srgb, var(--accent) 84%, var(--text));
+  --workbench-mono: var(
+    --instrument-mono,
+    ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace
+  );
+  padding: clamp(10px, 1.6vw, 20px);
+  gap: 0;
+}
+
+.practice-page.practice-instrument .practice-heading {
+  align-items: center;
+}
+
+.practice-instrument .instrument-project {
+  min-width: 0;
+}
+
+.practice-instrument .instrument-path,
+.practice-instrument .instrument-project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font: 500 11px/1.3 var(--workbench-mono);
+}
+
+.practice-instrument .instrument-path {
+  margin-bottom: 3px;
+}
+
+.practice-instrument .instrument-path > :last-child {
+  color: var(--workbench-index);
+}
+
+.practice-page.practice-instrument .practice-heading h1 {
+  font-size: clamp(17px, 2.2cqi, 25px);
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+  margin: 0 0 5px;
+}
+
+.practice-instrument .instrument-project-meta .badge {
+  border-radius: 2px;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.practice-instrument .workspace-status {
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  background: var(--workbench-panel);
+  font: 500 10px/1.3 var(--workbench-mono);
+}
+
+.practice-instrument .workspace-status .save-status {
+  text-align: end;
+}
+
+.practice-instrument .instrument-project-id {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.practice-page.practice-instrument .practice-layout {
+  border: 1px solid var(--border);
+  background: var(--workbench-panel);
+}
+
+.practice-page.practice-instrument .practice-layout > .problem-pane,
+.practice-page.practice-instrument .practice-layout > .work-pane {
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+}
+
+.practice-page.practice-instrument .practice-layout > .problem-pane {
+  background: var(--workbench-panel);
+}
+
+.practice-instrument .instrument-panel-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--workbench-panel);
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  font: 650 10px/1.2 var(--workbench-mono);
+}
+
+.practice-instrument .instrument-panel-label > span:first-child,
+.practice-instrument .instrument-terminal-mark {
+  color: var(--workbench-index);
+  font-family: var(--workbench-mono);
+  font-weight: 700;
+}
+
+.practice-instrument .instrument-stage-note {
+  margin-left: auto;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.practice-page.practice-instrument .problem-pane > .tabs,
+.practice-page.practice-instrument .editor-toolbar {
+  min-height: 35px;
+  margin: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.practice-page.practice-instrument .file-tabs button,
+.practice-page.practice-instrument .problem-pane > .tabs button {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.practice-page.practice-instrument .file-tabs button[aria-selected="true"],
+.practice-page.practice-instrument
+  .problem-pane
+  > .tabs
+  button[aria-selected="true"] {
+  border-bottom: 2px solid var(--accent);
+  background: var(--workbench-selection);
+  color: var(--text);
+}
+
+.practice-page.practice-instrument .problem-content {
+  padding: clamp(12px, 2.1cqi, 24px);
+}
+
+.practice-instrument .problem-content .eyebrow {
+  font-family: var(--workbench-mono);
+  color: var(--workbench-index);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+
+.practice-page.practice-instrument .editor-bottom,
+.practice-page.practice-instrument .output-panel > .section-header {
+  background: var(--workbench-panel);
+}
+
+.practice-page.practice-instrument .editor-bottom {
+  font-family: var(--workbench-mono);
+}
+
+.practice-page.practice-instrument .run-toolbar {
+  background: var(--panel);
+  border-radius: 0;
+}
+
+.practice-page.practice-instrument .run-toolbar > .button-row {
+  margin-left: auto;
+}
+
+.practice-instrument .output-panel > .section-header > h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+}
+
+.practice-instrument .output-panel > .section-header > .results-toggle {
+  order: 2;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.practice-instrument .results-body {
+  background: var(--panel);
+}
+
+.practice-instrument .instrument-run-block {
+  margin: 8px 10px;
+  border: 1px solid var(--border);
+  border-inline-start: 2px solid var(--accent);
+  border-radius: 2px;
+  background: var(--workbench-panel);
+}
+
+.practice-instrument .instrument-run-block .result-context {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 9px;
+  font: 500 11px/1.45 var(--workbench-mono);
+  border-bottom: 1px solid var(--border);
+}
+
+.practice-instrument .instrument-run-block .result-summary {
+  margin: 0;
+  padding: 8px 9px;
+  border: 0;
+  background: transparent;
+}
+
+.practice-instrument .results-body .test-result {
+  margin: 0 10px 5px;
+  border-radius: 2px;
+}
+
+.practice-instrument .results-body pre {
+  border-radius: 2px;
+}
+
+.practice-page.practice-instrument .workspace-pane-tabs {
+  margin-bottom: 0;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  background: var(--workbench-panel);
+}
+
+@container (max-width: 600px) {
+  .practice-page.practice-instrument .practice-heading {
+    gap: 6px;
+  }
+
+  .practice-page.practice-instrument .practice-actions button {
+    max-width: 124px;
+    min-width: 0;
+    padding-inline: 6px;
+    white-space: normal;
+  }
+
+  .practice-page.practice-instrument .workspace-status {
+    margin-top: 4px;
+  }
+}
+
+@media (max-height: 710px) {
+  .practice-page.practice-instrument {
+    padding-block: 7px;
+  }
+  .practice-instrument .instrument-panel-label {
+    min-height: 22px;
+  }
+  .practice-page.practice-instrument .workspace-status {
+    margin-top: 5px;
+  }
+}
+
+@media (max-width: 580px) {
+  .practice-instrument .output-panel > .section-header {
+    gap: 4px;
+  }
+  .practice-instrument .output-panel > .section-header > h2 {
+    gap: 4px;
+  }
+}

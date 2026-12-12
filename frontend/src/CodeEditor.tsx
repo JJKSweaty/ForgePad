@@ -73,8 +73,8 @@ for (const id of ["c", "cpp"]) {
   monaco.languages.setMonarchTokensProvider(id, cppTokens);
 }
 for (const light of [false, true]) {
-  const background = light ? "#ffffff" : "#181c24",
-    foreground = light ? "#24292f" : "#d8dee9";
+  const background = light ? "#fcfaf6" : "#201d1a",
+    foreground = light ? "#2b2925" : "#e0d8cf";
   monaco.editor.defineTheme(light ? "forgepad-light" : "forgepad-dark", {
     base: light ? "vs" : "vs-dark",
     inherit: true,
@@ -104,20 +104,20 @@ for (const light of [false, true]) {
       "editor.background": background,
       "editor.foreground": foreground,
       "editorGutter.background": background,
-      "editorLineNumber.foreground": light ? "#65717e" : "#7c879b",
+      "editorLineNumber.foreground": light ? "#6c655c" : "#a0968d",
       "editorLineNumber.activeForeground": foreground,
-      "editorBracketMatch.border": light ? "#6366b8" : "#a4a9ff",
+      "editorBracketMatch.border": light ? "#9a4728" : "#e9a578",
       "editorBracketHighlight.foreground1": light ? "#906000" : "#ffd580",
       "editorBracketHighlight.foreground2": light ? "#9237a1" : "#c792ea",
       "editorBracketHighlight.foreground3": light ? "#006e9e" : "#80cbc4",
       "editorBracketHighlight.foreground4": light ? "#9c3a42" : "#f78c6c",
       "editorBracketHighlight.foreground5": light ? "#176a37" : "#addb67",
       "editorBracketHighlight.foreground6": light ? "#315dc0" : "#82aaff",
-      "editor.lineHighlightBackground": light ? "#f1f5fa" : "#232b38",
-      "editor.selectionBackground": light ? "#cce2ff" : "#385477",
-      "editorCursor.foreground": light ? "#315dc0" : "#b4bdff",
-      "editorIndentGuide.background1": light ? "#dce3ed" : "#303b4d",
-      "editorIndentGuide.activeBackground1": light ? "#9cadd0" : "#6981aa",
+      "editor.lineHighlightBackground": light ? "#f0ebe3" : "#2e2823",
+      "editor.selectionBackground": light ? "#efd5c3" : "#6d422d",
+      "editorCursor.foreground": light ? "#9a4728" : "#f0b287",
+      "editorIndentGuide.background1": light ? "#e3dacf" : "#3e362e",
+      "editorIndentGuide.activeBackground1": light ? "#ab9f92" : "#7a6857",
     },
   });
 }

@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { api, download, message, post, readable } from "./api";
 import type { Draft, Question, Run } from "./api";
+import "./practice-instrument.css";
 const Editor = lazy(() => import("./CodeEditor"));
 type Checkpoint = Draft & { at: string };
 function navigateTabs(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -711,8 +712,9 @@ export default function Practice({
   return (
     <div
       ref={root}
-      className={`practice-page ${problemCollapsed ? "problem-collapsed" : ""} ${narrow ? "practice-narrow" : ""} ${short ? "practice-short" : ""} ${resultsOpen ? "results-open" : ""}`}
+      className={`practice-page practice-instrument ${problemCollapsed ? "problem-collapsed" : ""} ${narrow ? "practice-narrow" : ""} ${short ? "practice-short" : ""} ${resultsOpen ? "results-open" : ""}`}
       data-pane={mobilePane}
+      data-mode={mode}
     >
       <div className="practice-heading">
         <button
@@ -722,16 +724,19 @@ export default function Practice({
         >
           <ChevronLeft size={19} />
         </button>
-        <div>
+        <div className="instrument-project">
+          <div className="instrument-path">
+            <span>{sessionId ? "Mock interview" : "Practice"}</span>
+            <span aria-hidden="true">/</span>
+            <span>{modeNames[mode]}</span>
+          </div>
           <h1>{question.title}</h1>
-          <div className="button-row">
+          <div className="instrument-project-meta">
             <span className={`badge ${question.difficulty}`}>
               {question.difficulty}
             </span>
-            <span className="muted-text">
-              {modeNames[mode]} · {question.duration_minutes} min · v
-              {question.version}
-            </span>
+            <span>{question.duration_minutes} min</span>
+            <span>v{question.version}</span>
           </div>
         </div>
         <div className="practice-actions">
@@ -855,6 +860,9 @@ export default function Practice({
         </div>
       </div>
       <div className="workspace-status">
+        <span className="instrument-project-id" title={question.id}>
+          {question.id}
+        </span>
         <span className="save-status" role="status">
           {saveStatus}
         </span>
@@ -980,6 +988,9 @@ export default function Practice({
           aria-label="Problem panel"
           hidden={narrow ? mobilePane !== "problem" : problemCollapsed}
         >
+          <div className="instrument-panel-label">
+            <span aria-hidden="true">01</span> Brief
+          </div>
           <div
             className="tabs"
             role="tablist"
@@ -1132,6 +1143,20 @@ export default function Practice({
           hidden={narrow && mobilePane !== "workspace"}
           aria-label="Question workspace"
         >
+          <div className="instrument-panel-label instrument-stage-label">
+            <span aria-hidden="true">{problemCollapsed ? "01" : "02"}</span>
+            {coding
+              ? "Source"
+              : mode === "design"
+                ? "Architecture"
+                : "Response"}
+            {coding && (
+              <span className="instrument-stage-note">
+                {Object.keys(files).length}{" "}
+                {Object.keys(files).length === 1 ? "file" : "files"}
+              </span>
+            )}
+          </div>
           {coding ? (
             <>
               <div className="editor-toolbar">
@@ -1363,7 +1388,12 @@ export default function Practice({
                       : "Hide results"
                     : "Show results"}
                 </button>
-                <h2>Output &amp; test results</h2>
+                <h2>
+                  <span className="instrument-terminal-mark" aria-hidden="true">
+                    ›_
+                  </span>
+                  Output &amp; test results
+                </h2>
                 {run && (
                   <span
                     role="status"
@@ -1412,34 +1442,42 @@ export default function Practice({
                   </div>
                 ) : run.result ? (
                   <>
-                    <p className="result-context" role="status">
-                      {runMode === "run"
-                        ? "Complete test run"
-                        : "Full test submission"}
-                      {run.attempt_id ? " · Attempt recorded" : ""}
-                      {resultsStale
-                        ? " · Code changed since these results. Run again to update."
-                        : ""}
-                    </p>
-                    <div className="result-summary">
-                      <strong role="status">
-                        {run.result.total > 0
-                          ? `${run.result.passed} / ${run.result.total} tests passed`
-                          : ["compilation_error", "compile_error"].includes(
-                                run.result.status,
-                              )
-                            ? "Compilation failed · no tests ran"
-                            : run.result.status === "unavailable"
-                              ? "Runner unavailable · no tests ran"
-                              : run.result.status === "unsupported"
-                                ? "No executable tests for this question"
-                                : run.result.status === "cancelled"
-                                  ? "Execution cancelled"
-                                  : "No test results returned"}
-                      </strong>
-                      {run.result.elapsed_ms !== undefined && (
-                        <span>{run.result.elapsed_ms} ms</span>
-                      )}
+                    <div className="instrument-run-block">
+                      <p className="result-context" role="status">
+                        <span
+                          className="instrument-terminal-mark"
+                          aria-hidden="true"
+                        >
+                          ›_
+                        </span>
+                        {runMode === "run"
+                          ? "Complete test run"
+                          : "Full test submission"}
+                        {run.attempt_id ? " · Attempt recorded" : ""}
+                        {resultsStale
+                          ? " · Code changed since these results. Run again to update."
+                          : ""}
+                      </p>
+                      <div className="result-summary">
+                        <strong role="status">
+                          {run.result.total > 0
+                            ? `${run.result.passed} / ${run.result.total} tests passed`
+                            : ["compilation_error", "compile_error"].includes(
+                                  run.result.status,
+                                )
+                              ? "Compilation failed · no tests ran"
+                              : run.result.status === "unavailable"
+                                ? "Runner unavailable · no tests ran"
+                                : run.result.status === "unsupported"
+                                  ? "No executable tests for this question"
+                                  : run.result.status === "cancelled"
+                                    ? "Execution cancelled"
+                                    : "No test results returned"}
+                        </strong>
+                        {run.result.elapsed_ms !== undefined && (
+                          <span>{run.result.elapsed_ms} ms</span>
+                        )}
+                      </div>
                     </div>
                     {diagnostics.length > 0 && (
                       <div
