@@ -67,8 +67,8 @@ async fn main() -> anyhow::Result<()> {
             Ok(r) if r.status() == 202 => None,
             Ok(r) if r.status().is_success() => Some(r.json::<Value>().await?),
             Ok(_) | Err(_) => {
-                eprintln!("ForgePad service is unavailable. Open ForgePad and enable Settings → Integrations → HeyClicky.");
-                request.get("id").map(|id|json!({"jsonrpc":"2.0","id":id,"error":{"code":-32000,"message":"ForgePad service unavailable. Open ForgePad, then enable Settings → Integrations → HeyClicky and reconnect."}}))
+                eprintln!("Signal Reps service is unavailable. Open Signal Reps and enable Settings → Integrations → HeyClicky.");
+                request.get("id").map(|id|json!({"jsonrpc":"2.0","id":id,"error":{"code":-32000,"message":"Signal Reps service unavailable. Open Signal Reps, then enable Settings → Integrations → HeyClicky and reconnect."}}))
             }
         };
         if let Some(value) = value {

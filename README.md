@@ -1,4 +1,6 @@
-# ForgePad
+# Signal Reps
+
+Previously ForgePad. The app uses the same local workspace and bundle identifier. Quit the previous version before opening Signal Reps. Older releases and the HeyClicky connector still use the ForgePad name.
 
 [![Verify](https://github.com/JJKSweaty/ForgePad/actions/workflows/verify.yml/badge.svg)](https://github.com/JJKSweaty/ForgePad/actions/workflows/verify.yml)
 
@@ -8,10 +10,10 @@ A desktop workspace for embedded engineering practice. Write and run C/C++, work
 
 ## Install
 
-1. Download `ForgePad_<version>_aarch64.dmg` from the latest release.
-2. Open it and drag **ForgePad** into **Applications**. Keep this copy in your Dock; remove older copies from Downloads or build folders.
-3. Open ForgePad and choose a question in **Practice**.
-4. For coding, install [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) and start it, or install Docker and Colima with `brew install docker colima`. In **Settings → Workspace & data**, select **Set up / repair runner** once. ForgePad downloads the compiler and verifies execution.
+1. Download `SignalReps_<version>_aarch64.dmg` from the latest release.
+2. Open it and drag **Signal Reps** into **Applications**. Keep this copy in your Dock; remove older copies from Downloads or build folders.
+3. Open Signal Reps and choose a question in **Practice**.
+4. For coding, install [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) and start it, or install Docker and Colima with `brew install docker colima`. In **Settings → Workspace & data**, select **Set up / repair runner** once. Signal Reps downloads the compiler and verifies execution.
 
 Requires an **Apple Silicon Mac with macOS 14 or later**. Design and theory practice do not need Docker. There is no account or API key requirement for basic practice.
 
@@ -29,7 +31,7 @@ Release notes state whether a download is Apple notarized. Until a Developer ID 
 
 Drafts and progress stay on your Mac in `~/Library/Application Support/ForgePad`. Export a backup in Settings before moving to another computer. Installing an updated app preserves this workspace. Local speech model downloads are separate from the app download.
 
-If code will not run, choose **Set up / repair runner**. ForgePad manages only its own Colima profile and does not change Docker's global connection. Custom Docker connections and shared folders are available under **Connection settings**.
+If code will not run, choose **Set up / repair runner**. Signal Reps manages only its own Colima profile and does not change Docker's global connection. Custom Docker connections and shared folders are available under **Connection settings**.
 
 ## Development
 
@@ -45,4 +47,4 @@ npm run desktop:dev
 
 [QA and release process](docs/quality-and-releases.md) documents browser tests, packaging, signing, and the required version/patch-note updates for features. The web hosting experiment is documented separately in [hosting.md](docs/hosting.md); desktop releases provide a separate local workspace for each user.
 
-After changing the desktop app, use `npm run desktop:install` to build, sign, and verify the new bundle, install it in `/Applications/ForgePad.app`, and move older duplicate ForgePad apps to Trash. The installer checks the bundle identifier and refuses to replace a newer installed version. Drafts, progress, recordings, and models are preserved. The interface uses the [Radix neutral gray scale](https://www.radix-ui.com/colors/docs/palette-composition/composing-a-palette) for surfaces and text.
+After changing the desktop app, use `npm run desktop:install` to build, sign, and verify the new bundle, install it in `/Applications/Signal Reps.app`, and move verified older duplicates of Signal Reps.app to Trash. The legacy ForgePad.app is kept intact. The installer checks the bundle identifier and refuses to replace a newer installed version. Drafts, progress, recordings, and models are preserved. See the [design notes](docs/forgepad-design.md) for the interface and keyboard workflows.

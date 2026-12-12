@@ -1,4 +1,4 @@
-"""Discover local Docker and maintain only ForgePad's dedicated Colima profile."""
+"""Discover local Docker and maintain only Signal Reps's dedicated Colima profile."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def prepare(runner, preflight, *, setup: bool = False) -> dict:
     def build_image():
         recipe = Path(os.environ.get("FORGEPAD_RUNNER_RECIPE", ""))
         if not (recipe / "Dockerfile").is_file():
-            raise ValueError("The compiler recipe is missing. Reinstall the latest ForgePad release.")
+            raise ValueError("The compiler recipe is missing. Reinstall the latest Signal Reps release.")
         built = command("docker", "build", "-t", runner.image, str(recipe), timeout=600)
         if built.returncode:
             raise ValueError("Compiler download failed. Check your internet connection and try again.")
@@ -90,7 +90,7 @@ def prepare(runner, preflight, *, setup: bool = False) -> dict:
             # old profiles whose file sharing omitted the app's temporary directory.
             stopped = command("colima", "stop", "--profile", PROFILE, timeout=120)
             if stopped.returncode:
-                raise ValueError("Could not restart the ForgePad compiler. Close running jobs and try again.")
+                raise ValueError("Could not restart the Signal Reps compiler. Close running jobs and try again.")
         if setup or status.returncode:
             args = ["colima", "start", "--profile", PROFILE, "--activate=false"]
             if setup:
@@ -98,7 +98,7 @@ def prepare(runner, preflight, *, setup: bool = False) -> dict:
             started = command(*args, timeout=240)
             if started.returncode:
                 raise ValueError(
-                    "The ForgePad compiler VM could not start. Check Colima and try Repair runner."
+                    "The Signal Reps compiler VM could not start. Check Colima and try Repair runner."
                 )
         if setup and not runner.availability()["available"]:
             build_image()

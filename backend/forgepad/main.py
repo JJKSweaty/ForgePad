@@ -147,7 +147,7 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
                 fcntl.flock(app.state.workspace_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
                 app.state.workspace_lock.close()
-                raise RuntimeError("This workspace is already owned by ForgePad. Close the other service first.") from None
+                raise RuntimeError("This workspace is already owned by Signal Reps. Close the other service first.") from None
             app.state.store = Store(data_path)
         app.state.store.seed(seed_path)
         if not runner and os.getenv("FORGEPAD_RUNNER_URL"):
@@ -168,7 +168,7 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
         if hasattr(app.state, "workspace_lock"):
             app.state.workspace_lock.close()
 
-    app = FastAPI(title="ForgePad", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Signal Reps", version="0.1.0", lifespan=lifespan)
 
     @app.exception_handler(StorageConflict)
     async def storage_conflict(request, error):
@@ -213,7 +213,7 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
             if origin.rstrip("/") not in allowed or parsed.username or parsed.password:
                 return JSONResponse(
                     status_code=403,
-                    content={"detail": "Request origin is not a configured local ForgePad UI."},
+                    content={"detail": "Request origin is not a configured local Signal Reps UI."},
                 )
         if request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse(

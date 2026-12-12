@@ -78,7 +78,7 @@ fn main() {
                 )
                 .await
                 {
-                    eprintln!("ForgePad private service failed: {e}");
+                    eprintln!("Signal Reps private service failed: {e}");
                 }
             });
             let handle = app.handle().clone();
@@ -102,7 +102,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("ForgePad could not start")
+        .expect("Signal Reps could not start")
         .run({
             let closing = Arc::new(AtomicBool::new(false));
             move |app, event| {

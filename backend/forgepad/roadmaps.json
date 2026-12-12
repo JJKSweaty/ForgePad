@@ -2,7 +2,7 @@
   {
     "id": "complete-firmware-interview",
     "title": "Complete Firmware Interview",
-    "description": "A curated path through original ForgePad exercises. Companion coverage is not a reproduction of any book.",
+    "description": "Work through the exercises in order, or jump to a topic you want to revisit.",
     "question_ids": [
       "volatile-atomicity",
       "register-field",
@@ -33,7 +33,7 @@
   {
     "id": "firmware-coding-essentials",
     "title": "16 Firmware Coding Essentials",
-    "description": "A curated path through original ForgePad exercises. Companion coverage is not a reproduction of any book.",
+    "description": "Work through the exercises in order, or jump to a topic you want to revisit.",
     "question_ids": [
       "register-field",
       "popcount32",
@@ -56,7 +56,7 @@
   {
     "id": "crushing-firmware-interview",
     "title": "Crushing the Firmware Interview \u00b7 companion",
-    "description": "A curated path through original ForgePad exercises. Companion coverage is not a reproduction of any book.",
+    "description": "Work through the exercises in order, or jump to a topic you want to revisit.",
     "question_ids": [
       "volatile-atomicity",
       "register-field",

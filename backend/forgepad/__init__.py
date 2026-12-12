@@ -1,1 +1,1 @@
-"""ForgePad local application."""
+"""Signal Reps local application."""

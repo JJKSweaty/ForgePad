@@ -30,7 +30,7 @@ class Store:
             db.execute("PRAGMA journal_mode=WAL")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version > 6:
-                raise RuntimeError("Database was created by a newer ForgePad version")
+                raise RuntimeError("Database was created by a newer Signal Reps version")
             if version < 1:
                 db.executescript("""
                 BEGIN;

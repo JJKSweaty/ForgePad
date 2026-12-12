@@ -1,11 +1,23 @@
-# ForgePad release notes
+# Signal Reps release notes
+
+## 0.3.13 — 2026-12-12
+
+### Improved
+- Signal Reps brings a slate and sage interface, a new pulse icon, and a matching macOS window and application name. Existing local data, deep links and helper tools keep their original identifiers.
+- Focus the code editor from compact results with Option/Alt + Shift + E. Run and Submit now explain their different effects on progress.
+
+### Fixed
+- Prevent a downgrade when an existing ForgePad installation is newer and preserve that application when installing Signal Reps.
 
 ## 0.3.12 — 2026-12-12
 
 ### Improved
 - A new workspace puts the next exercise first, maps each learning path as a circuit trace and pairs a narrow navigation rail with ink and paper themes.
 - Browse a ruled exercise index with persistent filters or jump to a roadmap chapter directly. Progress keeps goals visible before the first attempt.
-- Distinguish the brief, editor and test results at a glance. Restoring a checkpoint now keeps the active source file instead of switching to a header.
+- Distinguish the brief, editor and test results at a glance.
+
+### Fixed
+- Restoring a checkpoint now keeps the active source file instead of switching to a header.
 
 ## 0.3.11 — 2026-12-12
 
@@ -13,6 +25,8 @@
 - Pick up a draft, follow a learning path, or find a question that fits a 15-minute break directly from the redesigned dashboard.
 - Filter the library by estimated duration, see progress at a glance and use clearer keyboard-accessible actions.
 - Recover from individual loading errors without losing other workspace data. Search opens the saved draft or interview when available.
+
+### Fixed
 - Prevent outdated import validation from approving changed JSON and start a timed interview on the selected path in the browser.
 
 ## 0.3.10 — 2026-10-18
