@@ -4,25 +4,34 @@ import { api, message, post } from "./api";
 import { native } from "./native";
 import { QuestionStatus } from "./QuestionStatus";
 import { ProgressMeter } from "./ui";
-import type { DashboardData } from "./dashboardData";
-type Roadmap = {
-  id: string;
-  title: string;
-  description: string;
-  total: number;
-  solved: number;
-  mastered: number;
-  completion_percent: number;
-  mastery_rule: string;
-  steps: {
-    question_id: string;
-    title: string;
-    topics: string[];
-    available: boolean;
-    status: string;
-    order: number;
-  }[];
-};
+import type { DashboardData, Roadmap } from "./dashboardData";
+import type { Question } from "./api";
+/** Keep browser selections on the chosen path. The native service has its own
+ * selector; the HTTP service accepts a question_id, not a roadmap_id. */
+export function nextBrowserStep(
+  roadmap: Roadmap,
+  questions: Question[],
+  due: string[],
+  timed = false,
+) {
+  const available = roadmap.steps.filter(
+    (step) =>
+      step.available &&
+      !questions.some((q) => q.id === step.question_id && q.archived),
+  );
+  return (
+    available.find((step) => due.includes(step.question_id)) ??
+    available.find((step) =>
+      ["not_started", "needs_review"].includes(step.status),
+    ) ??
+    available.find(
+      (step) => !["mastered", "self_reviewed"].includes(step.status),
+    ) ??
+    available.find((step) => step.status !== "mastered") ??
+    (timed ? available[0] : undefined)
+  );
+}
+
 export function DesktopFeature() {
   return (
     <div className="page">
@@ -42,11 +51,14 @@ export function DesktopFeature() {
 }
 export function RoadmapsPage({
   onPractice,
+  questions,
   onInterview,
 }: {
-  onPractice: (id: string) => void;
+  questions: Question[];
+  onPractice: (id: string, version?: number) => void;
   onInterview: (id: string) => void;
 }) {
+  const [due, setDue] = useState<string[]>([]);
   const [roadmaps, setRoadmaps] = useState<Roadmap[]>([]),
     [selected, setSelected] = useState(
       sessionStorage.getItem("forgepad.roadmap") ??
@@ -58,42 +70,55 @@ export function RoadmapsPage({
     void (
       native
         ? api<Roadmap[]>("/roadmaps")
-        : api<DashboardData>("/dashboard").then((d) => d.roadmaps)
+        : api<DashboardData>("/dashboard").then((d) => {
+            setDue(d.due_reviews.map((review) => review.question_id));
+            return d.roadmaps;
+          })
     )
       .then(setRoadmaps)
       .catch((e) => setError(message(e)));
   }, []);
 
   const roadmap = roadmaps.find((r) => r.id === selected) ?? roadmaps[0];
+  function openStep(id: string) {
+    const q = questions.find((item) => item.id === id);
+    if (q?.session_id) onInterview(q.session_id);
+    else
+      onPractice(
+        id,
+        q?.progress_status === "in_progress" ? q.draft_version : undefined,
+      );
+  }
   async function next(timed = false) {
     if (!roadmap) return;
     setBusy(true);
+    setError("");
     try {
+      const step = native
+        ? undefined
+        : nextBrowserStep(roadmap, questions, due, timed);
+      if (!native && !step) {
+        setError(
+          "No unfinished questions on this path. Choose an exercise below to review.",
+        );
+        return;
+      }
       if (native) await post(`/roadmaps/${roadmap.id}/activate`, {});
-      if (!native && !timed) {
-        const step =
-          roadmap.steps.find(
-            (s) =>
-              s.available && ["not_started", "needs_review"].includes(s.status),
-          ) ??
-          roadmap.steps.find((s) => s.available && s.status !== "mastered");
-        if (step) onPractice(step.question_id);
-        else
-          setError(
-            "Every available question is mastered. Choose a question to review.",
-          );
-      } else if (timed) {
+      if (timed) {
         const r = await post<{ id: string }>("/interviews", {
-          roadmap_id: roadmap.id,
+          ...(native
+            ? { roadmap_id: roadmap.id }
+            : { question_id: step!.question_id }),
           duration_minutes: 30,
           kind: "mixed",
         });
         onInterview(r.id);
-      } else {
+      } else if (step) openStep(step.question_id);
+      else {
         const next = await api<{ question: { id: string } }>(
           `/roadmaps/${roadmap.id}/next`,
         );
-        onPractice(next.question.id);
+        openStep(next.question.id);
       }
     } catch (e) {
       setError(message(e));
@@ -102,14 +127,10 @@ export function RoadmapsPage({
     }
   }
   return (
-    <div className="page">
+    <div className="page roadmap-page">
       <div className="page-heading">
         <div>
           <h2>Preparation roadmaps</h2>
-          <p>
-            Build breadth, revisit recorded gaps, and earn mastery through
-            repeated evidence.
-          </p>
         </div>
         <button
           className="primary"
@@ -128,9 +149,11 @@ export function RoadmapsPage({
       <div className="roadmap-picker">
         <label htmlFor="roadmap-path">Learning path</label>
         <select
+          disabled={busy}
           id="roadmap-path"
           value={roadmap?.id ?? ""}
           onChange={(e) => {
+            setError("");
             setSelected(e.target.value);
             sessionStorage.setItem("forgepad.roadmap", e.target.value);
           }}
@@ -166,7 +189,10 @@ export function RoadmapsPage({
               30-minute interview
             </button>
           </div>
-          <p className="roadmap-rule">{roadmap.mastery_rule}</p>
+          <details className="roadmap-rule">
+            <summary>How mastery works</summary>
+            <p>{roadmap.mastery_rule}</p>
+          </details>
           <div className="roadmap-steps">
             {topicGroups(roadmap.steps).map((group, i, groups) => (
               <section className="topic-node" key={group.title}>
@@ -195,7 +221,7 @@ export function RoadmapsPage({
                       key={step.question_id}
                       disabled={!step.available}
                       className={`question-row roadmap-step ${step.status}`}
-                      onClick={() => onPractice(step.question_id)}
+                      onClick={() => openStep(step.question_id)}
                     >
                       <span className="step-number">
                         <QuestionStatus

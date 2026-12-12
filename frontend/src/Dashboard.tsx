@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
   Clock,
   Code2,
   Play,
+  Timer,
+  MessagesSquare,
+  ListFilter,
+  ChevronRight,
   RotateCcw,
 } from "lucide-react";
 import { useLearningTimezone } from "./useLearningTimezone";
@@ -26,12 +30,16 @@ export function Dashboard({
   onSettings,
   onBrowse,
   onProgress,
+  onInterview,
+  refreshToken,
 }: {
   onPractice: (id: string, version?: number) => void;
   onSession: (id: string) => void;
   onRoadmap: (id: string) => void;
   onSettings: () => void;
-  onBrowse: (topic?: string) => void;
+  onBrowse: (topic?: string, minutes?: number) => void;
+  onInterview: () => void;
+  refreshToken: number;
   onProgress: () => void;
 }) {
   const [data, setData] = useState<DashboardData | null>(null),
@@ -39,17 +47,23 @@ export function Dashboard({
     [error, setError] = useState(""),
     [continuing, setContinuing] = useState(false);
   const timezone = useLearningTimezone();
+  const request = useRef(0);
   const load = useCallback(async () => {
-    const d = await api<DashboardData>(
-      `/dashboard?timezone=${encodeURIComponent(timezone)}`,
-    );
-    setData(d);
+    const id = ++request.current;
+    try {
+      const d = await api<DashboardData>(
+        `/dashboard?timezone=${encodeURIComponent(timezone)}`,
+      );
+      if (id !== request.current) return;
+      setData(d);
+      setError("");
+    } catch (e) {
+      if (id === request.current) setError(message(e));
+    }
   }, [timezone]);
   useEffect(() => {
     let live = true;
-    void load().catch((e) => {
-      if (live) setError(message(e));
-    });
+    void load();
     void api<GitHubStatus>("/integrations/github")
       .then((g) => {
         if (live) setGithub(g);
@@ -67,7 +81,7 @@ export function Dashboard({
           "activity_changed",
         ].includes(event.type)
       )
-        void load().catch((e) => setError(message(e)));
+        void load();
       if (event.type === "github_changed")
         void api<GitHubStatus>("/integrations/github")
           .then(setGithub)
@@ -78,9 +92,10 @@ export function Dashboard({
     });
     return () => {
       live = false;
+      request.current += 1;
       dispose?.();
     };
-  }, [load]);
+  }, [load, refreshToken]);
   const navigate = (next: Continuation) => {
     if (next.kind === "session" && next.session) onSession(next.session.id);
     else if (next.question)
@@ -107,6 +122,7 @@ export function Dashboard({
   }
   async function continueRoadmap(id: string) {
     setContinuing(true);
+    setError("");
     try {
       if (native) {
         await post(`/roadmaps/${id}/activate`, {});
@@ -135,11 +151,7 @@ export function Dashboard({
         {error ? (
           <div className="error-banner" role="alert">
             {error}
-            <button
-              onClick={() => void load().catch((e) => setError(message(e)))}
-            >
-              Retry
-            </button>
+            <button onClick={() => void load()}>Retry</button>
           </div>
         ) : (
           <div className="dashboard-loading" role="status">
@@ -150,222 +162,231 @@ export function Dashboard({
     );
   const c = data.continuation,
     q = c.question,
-    m = data.metrics;
+    m = data.metrics,
+    path = data.roadmaps.find((r) => r.id === c.roadmap_id) ?? data.roadmaps[0];
+  const resume = c.kind === "session" || c.kind === "draft";
+  const upcomingReviews = data.due_reviews.filter(
+    (review) => review.question_id !== q?.id,
+  );
+  const weak = data.recommendations?.weak_topics.slice(0, 2) ?? [];
+  const goals =
+    data.recommendations?.goals
+      .filter((goal) => goal.status !== "complete")
+      .slice(0, 2) ?? [];
+  const hasSuggestions =
+    upcomingReviews.length > 0 || weak.length > 0 || goals.length > 0;
   return (
     <div className="page dashboard-page">
       <PageHeader
         title="Dashboard"
-        description={new Intl.DateTimeFormat(undefined, {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-          timeZone: timezone,
-        }).format(new Date())}
+        action={
+          <time className="dashboard-date" dateTime={data.today}>
+            {new Intl.DateTimeFormat(undefined, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              timeZone: timezone,
+            }).format(new Date())}
+          </time>
+        }
       />
       {error && (
         <div className="error-banner" role="alert">
           {error}
+          <button onClick={() => void load()}>Retry</button>
         </div>
       )}
-      <section className="continue-practice" aria-labelledby="continue-title">
-        <div className="continue-icon">
-          <Code2 size={22} />
-        </div>
-        <div className="continue-copy">
-          <div className="section-kicker">
-            {c.kind === "session"
-              ? "SESSION IN PROGRESS"
-              : c.kind === "draft"
-                ? "PICK UP WHERE YOU LEFT OFF"
-                : "UP NEXT"}
-            <span>{c.roadmap_title}</span>
-          </div>
-          <h2 id="continue-title">
-            {q?.title ?? "Choose your first question"}
-          </h2>
-          <p>{c.reason}</p>
-          {q && (
-            <div className="continue-meta">
-              <span>
-                {q.type === "coding" ? "Coding" : q.type?.replaceAll("_", " ")}{" "}
-                · {q.topics.slice(0, 2).join(" · ")}
-              </span>
-              {c.last_activity_at && (
-                <span>Last activity {shortDate(c.last_activity_at)}</span>
-              )}
-              <span className={`difficulty-label ${q.difficulty}`}>
-                {q.difficulty}
-              </span>
-              <span>
-                <Clock size={12} />
-                {q.duration_minutes} min
-              </span>
-              {c.session && (
+      <div className="study-focus">
+        <section className="continue-practice" aria-labelledby="continue-title">
+          <div className="continue-copy">
+            <div className="section-kicker">
+              {c.kind === "session"
+                ? "Mock interview"
+                : c.kind === "draft"
+                  ? "Continue draft"
+                  : "Up next"}
+              {q && (
                 <span>
-                  {c.session.paused
-                    ? "Paused"
-                    : `${Math.ceil(c.session.remaining_seconds / 60)} min remaining`}
+                  {q.type.replaceAll("_", " ")} · {q.difficulty}
                 </span>
               )}
             </div>
-          )}
-        </div>
-        <button
-          className="primary"
-          disabled={continuing}
-          onClick={() => void continuePractice()}
-        >
-          <Play size={14} />
-          {continuing
-            ? "Opening…"
-            : c.kind === "session" || c.kind === "draft"
-              ? "Resume"
-              : "Start Practice"}
-        </button>
-      </section>
-      <section className="metric-strip" aria-label="Preparation overview">
-        <Metric
-          label="Questions completed"
-          value={m.completed_questions?.toLocaleString() ?? "Not available"}
-          note="All time · unique questions with passing tests or a confident self assessment"
-        />
-        <Metric
-          label="Practice time"
-          value={
-            data.tracking.available === false
-              ? "Not available"
-              : duration(m.practice_seconds)
-          }
-          note={
-            data.tracking.available === false
-              ? "Available in the desktop app"
-              : "All time · focused practice; idle gaps excluded"
-          }
-        />
-        <Metric
-          label="Submitted attempts"
-          value={m.attempts?.toLocaleString() ?? "Not available"}
-          note="All time · saved assessments; repeat submissions count separately"
-        />
-        <Metric
-          label="Current streak"
-          value={`${m.current_streak} ${m.current_streak === 1 ? "day" : "days"}`}
-          note="Recorded practice consistency"
-        />
-      </section>
-      <div className="dashboard-priorities">
-        <section
-          className="learning-section recommendations"
-          aria-label="Recommended next actions"
-        >
-          <div className="section-header">
-            <h2>Next actions</h2>
-          </div>
-          <div className="recommendation-list">
-            {(c.kind === "draft" || c.kind === "session") && (
-              <button onClick={() => navigate(c)}>
-                <span className="action-copy">Resume {q?.title}</span>
-                <ArrowRight size={14} />
-              </button>
-            )}
-            {data.due_reviews.slice(0, 2).map((r) => (
-              <button
-                key={r.question_id}
-                onClick={() => onPractice(r.question_id)}
-              >
-                <span className="action-copy">Review {r.title}</span>
-                <ArrowRight size={14} />
-              </button>
-            ))}
-            {data.recommendations?.weak_topics.slice(0, 2).map((t) => (
-              <button key={t.topic} onClick={() => onBrowse(t.topic)}>
-                <span className="action-copy">
-                  Revisit {t.topic}
-                  <small>
-                    {t.needs_review} recorded assessments to revisit
-                  </small>
+            <h2 id="continue-title">
+              {q?.title ?? "Choose your first question"}
+            </h2>
+            {q ? (
+              <div className="continue-meta">
+                <span>
+                  <Clock size={13} />
+                  {c.session
+                    ? c.session.paused
+                      ? "Paused"
+                      : `${Math.ceil(c.session.remaining_seconds / 60)} min remaining`
+                    : `${q.duration_minutes} min`}
                 </span>
-                <ArrowRight size={14} />
-              </button>
-            ))}
-            {data.recommendations?.goals
-              .filter((g) => g.status !== "complete")
-              .slice(0, 2)
-              .map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() =>
-                    g.question_id
-                      ? onPractice(g.question_id)
-                      : g.topic
-                        ? onBrowse(g.topic)
-                        : onProgress()
-                  }
-                >
-                  <span className="action-copy">Goal: {g.title}</span>
-                  <ArrowRight size={14} />
-                </button>
-              ))}
-            <button className="text-button" onClick={() => onBrowse()}>
-              <span className="action-copy">Browse Question Library</span>
-              <ArrowRight size={14} />
+                {q.topics.length > 0 && (
+                  <span>{q.topics.slice(0, 3).join(" · ")}</span>
+                )}
+              </div>
+            ) : (
+              <p>Browse the library or import your own exercise.</p>
+            )}
+          </div>
+          <div className="continue-row">
+            <button
+              className="primary"
+              disabled={continuing}
+              onClick={() => void continuePractice()}
+            >
+              <Play size={14} />
+              {continuing
+                ? "Opening…"
+                : resume
+                  ? "Resume"
+                  : q
+                    ? "Start Practice"
+                    : "Browse questions"}
             </button>
+            {c.last_activity_at && (
+              <span>Last active {shortDate(c.last_activity_at, timezone)}</span>
+            )}
+            {!resume &&
+              q &&
+              data.due_reviews.some(
+                (review) => review.question_id === q.id,
+              ) && <span>Review due</span>}
           </div>
         </section>
         <section
           className="dashboard-roadmaps"
           aria-labelledby="roadmaps-title"
         >
-          <div className="section-header">
-            <div>
-              <h2 id="roadmaps-title">Your learning path</h2>
-              <p>Continue your path or explore others in Practice.</p>
-            </div>
+          <div className="path-heading">
+            <h2 id="roadmaps-title">Your learning path</h2>
             <button
               className="text-button"
-              onClick={() => onRoadmap(c.roadmap_id)}
+              onClick={() => onRoadmap(path?.id ?? c.roadmap_id)}
             >
-              All roadmaps <ArrowRight size={14} />
+              All roadmaps <ArrowRight size={13} />
             </button>
           </div>
-          <div className="dashboard-roadmap-grid">
-            {data.roadmaps
-              .filter(
-                (r) =>
-                  r.id ===
-                  (data.roadmaps.find((path) => path.id === c.roadmap_id)?.id ??
-                    data.roadmaps[0]?.id),
-              )
-              .map((r) => (
-                <article key={r.id} className="roadmap-summary">
-                  <div className="roadmap-summary-heading">
-                    <BookOpen size={17} />
-                    <h3>{r.title}</h3>
-                  </div>
-                  <div className="roadmap-count">
-                    <strong>{r.solved}</strong>
-                    <span>/ {r.total} solved</span>
-                    <small>{r.mastered} mastered</small>
-                  </div>
-                  <ProgressMeter
-                    value={r.completion_percent}
-                    label={`${r.title} completion`}
-                  />
-                  <div className="roadmap-summary-footer">
-                    <span>{Math.round(r.completion_percent)}% complete</span>
-                    <button
-                      className="text-button"
-                      disabled={continuing}
-                      onClick={() => void continueRoadmap(r.id)}
-                    >
-                      Continue <ArrowRight size={14} />
-                    </button>
-                  </div>
-                </article>
-              ))}
-          </div>
+          {path ? (
+            <>
+              <h3>
+                <BookOpen size={16} />
+                {path.title}
+              </h3>
+              <ProgressMeter
+                value={path.completion_percent}
+                label={`${path.title} completion`}
+              />
+              <div className="path-details">
+                <span>
+                  <strong>
+                    {path.solved} / {path.total}
+                  </strong>{" "}
+                  solved · {path.mastered} mastered
+                </span>
+                <button
+                  className="text-button"
+                  disabled={continuing}
+                  onClick={() => void continueRoadmap(path.id)}
+                >
+                  {native ? "Continue" : "View path"} <ChevronRight size={14} />
+                </button>
+              </div>
+            </>
+          ) : (
+            <p>No learning paths available.</p>
+          )}
         </section>
       </div>
+      <section className="study-actions" aria-label="Recommended next actions">
+        <button onClick={() => onBrowse()}>
+          <ListFilter size={15} />
+          Question Library
+        </button>
+        <button onClick={() => onBrowse("", 15)}>
+          <Timer size={15} />
+          15 min or less
+        </button>
+        <button onClick={onInterview}>
+          <MessagesSquare size={15} />
+          Mock Interview
+        </button>
+        {data.due_reviews.length > 0 && (
+          <button onClick={onProgress}>
+            <RotateCcw size={15} />
+            {data.due_reviews.length} due for review
+          </button>
+        )}
+      </section>
+      {hasSuggestions && (
+        <section
+          className="study-suggestions"
+          aria-label="Personalized practice"
+        >
+          {upcomingReviews.slice(0, 2).map((r) => (
+            <button
+              key={r.question_id}
+              onClick={() => onPractice(r.question_id)}
+            >
+              Review {r.title}
+              <ArrowRight size={13} />
+            </button>
+          ))}
+          {weak.map((t) => (
+            <button key={t.topic} onClick={() => onBrowse(t.topic)}>
+              Revisit {t.topic} ({t.needs_review})<ArrowRight size={13} />
+            </button>
+          ))}
+          {goals.map((g) => (
+            <button
+              key={g.id}
+              onClick={() =>
+                g.question_id
+                  ? onPractice(g.question_id)
+                  : g.topic
+                    ? onBrowse(g.topic)
+                    : onProgress()
+              }
+            >
+              Goal: {g.title}
+              <ArrowRight size={13} />
+            </button>
+          ))}
+        </section>
+      )}
+      <section className="metric-strip" aria-label="Preparation overview">
+        <Metric
+          label="Questions completed"
+          value={m.completed_questions?.toLocaleString() ?? "—"}
+          note="Unique questions passed or confidently self-assessed, all time"
+        />
+        {data.tracking.available === false ? (
+          <Metric
+            label="Mock interviews"
+            value={m.mock_interviews_completed.toLocaleString()}
+            note="Completed sessions, all time"
+          />
+        ) : (
+          <Metric
+            label="Practice time"
+            value={duration(m.practice_seconds)}
+            note="Focused practice time, excluding idle gaps"
+          />
+        )}
+        <Metric
+          label="Submitted attempts"
+          value={m.attempts?.toLocaleString() ?? "—"}
+          note="All saved attempts, including repeat submissions"
+        />
+        <Metric
+          label="Current streak"
+          value={`${m.current_streak} ${m.current_streak === 1 ? "day" : "days"}`}
+          note="Consecutive days with recorded activity"
+        />
+      </section>
       <Heatmap
         days={data.days}
         timezone={timezone}
@@ -385,6 +406,7 @@ export function Dashboard({
               {data.recent_activity.slice(0, 5).map((e) => (
                 <button
                   className="record-row"
+                  disabled={!e.question_id && !e.session_id}
                   key={e.id}
                   onClick={() => {
                     if (e.session_id) onSession(e.session_id);
@@ -463,10 +485,10 @@ function Metric({
   note: string;
 }) {
   return (
-    <div className="dashboard-metric">
+    <div className="dashboard-metric" title={note}>
       <span>{label}</span>
       <strong>{value}</strong>
-      <small className="metric-note">{note}</small>
+      <small className="sr-only">{note}</small>
     </div>
   );
 }

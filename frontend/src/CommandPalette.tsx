@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import type { Question } from "./api";
@@ -7,17 +7,21 @@ export function CommandPalette({
   open,
   onOpenChange,
   questions,
-  onPractice,
+  onQuestion,
   onNavigate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   questions: Question[];
-  onPractice: (id: string) => void;
+  onQuestion: (question: Question) => void;
   onNavigate: (page: Page) => void;
 }) {
   const [query, setQuery] = useState(""),
     [index, setIndex] = useState(0);
+  const options = useRef(new Map<string, HTMLButtonElement>());
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const choosing = useRef(false);
+  const keyboardScroll = useRef(false);
   useEffect(() => {
     if (open) {
       setQuery("");
@@ -38,7 +42,7 @@ export function CommandPalette({
         (p) => !query || p.title.toLowerCase().includes(query.toLowerCase()),
       )
       .map((p) => ({
-        id: p.id,
+        id: `page-${p.id}`,
         title: p.title,
         detail: "Go to",
         action: () => onNavigate(p.id),
@@ -54,15 +58,24 @@ export function CommandPalette({
       )
       .slice(0, 10)
       .map((q) => ({
-        id: q.id,
+        id: `question-${q.id}`,
         title: q.title,
         detail: q.topics.slice(0, 2).join(" · "),
-        action: () => onPractice(q.id),
+        action: () => onQuestion(q),
       })),
   ];
+  const active = Math.min(index, Math.max(0, items.length - 1));
+  const activeId = items[active]?.id;
+  useEffect(() => {
+    if (!open || !keyboardScroll.current) return;
+    keyboardScroll.current = false;
+    if (activeId)
+      options.current.get(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId, open]);
   function choose(i: number) {
     const item = items[i];
     if (item) {
+      choosing.current = true;
       onOpenChange(false);
       item.action();
     }
@@ -74,6 +87,18 @@ export function CommandPalette({
         <Dialog.Content
           className="command-dialog"
           aria-describedby="command-description"
+          onOpenAutoFocus={() => {
+            choosing.current = false;
+            returnFocus.current =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            if (!choosing.current && returnFocus.current?.isConnected)
+              returnFocus.current.focus({ preventScroll: true });
+          }}
         >
           <Dialog.Title className="sr-only">Search ForgePad</Dialog.Title>
           <Dialog.Description className="sr-only" id="command-description">
@@ -83,13 +108,12 @@ export function CommandPalette({
           <div className="command-input">
             <Search size={18} />
             <input
-              autoFocus
               aria-label="Search questions and pages"
               role="combobox"
               aria-expanded={true}
               aria-controls="command-results"
               aria-activedescendant={
-                items[index] ? `command-${items[index].id}` : undefined
+                activeId ? `command-${activeId}` : undefined
               }
               value={query}
               onChange={(e) => {
@@ -98,17 +122,23 @@ export function CommandPalette({
               }}
               placeholder="Search questions or go to…"
               onKeyDown={(e) => {
-                if (e.key === "ArrowDown") {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                   e.preventDefault();
-                  setIndex((i) => Math.min(i + 1, items.length - 1));
-                }
-                if (e.key === "ArrowUp") {
+                  const next = Math.max(
+                    0,
+                    Math.min(
+                      active + (e.key === "ArrowDown" ? 1 : -1),
+                      items.length - 1,
+                    ),
+                  );
+                  if (items.length && next !== active) {
+                    keyboardScroll.current = true;
+                    setIndex(next);
+                  }
+                } else if (e.key === "Enter") {
                   e.preventDefault();
-                  setIndex((i) => Math.max(0, i - 1));
-                }
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  choose(index);
+                  choose(active);
                 }
               }}
             />
@@ -125,9 +155,13 @@ export function CommandPalette({
             {items.map((item, i) => (
               <button
                 role="option"
-                aria-selected={index === i}
+                aria-selected={active === i}
                 id={`command-${item.id}`}
                 key={item.id}
+                ref={(button) => {
+                  if (button) options.current.set(item.id, button);
+                  else options.current.delete(item.id);
+                }}
                 onPointerEnter={() => setIndex(i)}
                 onClick={() => choose(i)}
               >

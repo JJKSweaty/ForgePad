@@ -25,6 +25,7 @@ import {
 import { api, message } from "./api";
 import { nativeEvents } from "./native";
 import { modeNames, questionMode } from "./questionMode";
+import { questionState } from "./learning";
 import type { Health, Progress, Question } from "./api";
 import { Dashboard } from "./Dashboard";
 import { CommandPalette } from "./CommandPalette";
@@ -65,13 +66,26 @@ const emptyProgress: Progress = {
   goals: [],
   summary: {},
 };
+type WorkspaceResource = "questions" | "progress" | "health";
+type ResourceErrors = Partial<Record<WorkspaceResource, string>>;
+const resourceLabels = {
+  questions: "Questions",
+  progress: "Progress",
+  health: "Runner status",
+} as const;
+
 export default function App() {
   const [page, setPage] = useState<Page>("dashboard"),
     [questions, setQuestions] = useState<Question[]>([]),
     [progress, setProgress] = useState<Progress>(emptyProgress),
     [health, setHealth] = useState<Health | null>(null),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(true),
+    [resourceErrors, setResourceErrors] = useState<ResourceErrors>({}),
+    [navigationError, setNavigationError] = useState(""),
+    [eventError, setEventError] = useState(""),
+    [ready, setReady] = useState({ questions: false, progress: false }),
+    [dashboardRefresh, setDashboardRefresh] = useState(0),
+    [navigationCount, setNavigationCount] = useState(0),
+    [routeInstance, setRouteInstance] = useState(0),
     [selected, setSelected] = useState(
       () => localStorage.getItem("forgepad.v1.question") ?? "",
     ),
@@ -85,6 +99,9 @@ export default function App() {
     ),
     [search, setSearch] = useState(false),
     [libraryFilters, setLibraryFilters] = useState(defaultLibraryFilters);
+  const latestRequest = useRef({ questions: 0, progress: 0, health: 0 });
+  const latestNavigation = useRef(0);
+  const main = useRef<HTMLElement>(null);
   const sidebarButton = useRef<HTMLButtonElement>(null);
   const sidebarInteraction = useRef(false);
   useEffect(() => {
@@ -92,28 +109,51 @@ export default function App() {
     sidebarButton.current?.focus();
     sidebarInteraction.current = false;
   }, [sidebarHidden]);
-  const refresh = useCallback(async () => {
-    try {
-      const [q, p] = await Promise.all([
-        api<Question[]>("/questions"),
-        api<Progress>("/progress?compact=true"),
-      ]);
-      setQuestions(q);
-      setProgress(p);
-      setError("");
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-  const environment = useCallback(
-    () =>
-      void api<Health>("/health")
-        .then(setHealth)
-        .catch((e) => setError(message(e))),
+  const loadResource = useCallback(
+    async <T,>(
+      resource: WorkspaceResource,
+      path: string,
+      apply: (value: T) => void,
+    ) => {
+      const request = ++latestRequest.current[resource];
+      try {
+        const value = await api<T>(path);
+        if (request !== latestRequest.current[resource]) return;
+        apply(value);
+        setResourceErrors((errors) => ({ ...errors, [resource]: undefined }));
+      } catch (error) {
+        if (request !== latestRequest.current[resource]) return;
+        setResourceErrors((errors) => ({
+          ...errors,
+          [resource]: message(error),
+        }));
+      } finally {
+        if (
+          resource !== "health" &&
+          request === latestRequest.current[resource]
+        )
+          setReady((current) =>
+            current[resource] ? current : { ...current, [resource]: true },
+          );
+      }
+    },
     [],
   );
+  const refresh = useCallback(async () => {
+    await Promise.all([
+      loadResource("questions", "/questions", setQuestions),
+      loadResource("progress", "/progress?compact=true", setProgress),
+    ]);
+  }, [loadResource]);
+  const environment = useCallback(
+    () => void loadResource("health", "/health", setHealth),
+    [loadResource],
+  );
+  const refreshAll = useCallback(() => {
+    setDashboardRefresh((value) => value + 1);
+    void refresh();
+    environment();
+  }, [refresh, environment]);
   useEffect(() => {
     void refresh();
     environment();
@@ -143,19 +183,39 @@ export default function App() {
     return () => media.removeEventListener("change", apply);
   }, [theme]);
   const navigate = useCallback(
-    (target: Page, prepare?: () => void) => {
+    (target: Page, prepare?: () => void, reopen = false) => {
+      const request = ++latestNavigation.current;
       void flushDrafts()
         .then(() => {
+          if (request !== latestNavigation.current) return;
           prepare?.();
-          setPage(target === "practice" && !prepare ? "questions" : target);
-          if (["questions", "progress", "dashboard"].includes(target))
+          const destination =
+            target === "practice" && !prepare ? "questions" : target;
+          setNavigationError("");
+          setPage(destination);
+          setNavigationCount((count) => count + 1);
+          if (reopen) setRouteInstance((instance) => instance + 1);
+          if (["questions", "progress", "dashboard"].includes(destination))
             void refresh();
-          window.scrollTo({ top: 0 });
         })
-        .catch((e) => setError(`Draft could not be saved: ${message(e)}`));
+        .catch((error) => {
+          if (request === latestNavigation.current)
+            setNavigationError(`Draft could not be saved: ${message(error)}`);
+        });
     },
     [refresh],
   );
+  useEffect(() => {
+    if (!navigationCount) return;
+    if (main.current) {
+      main.current.focus({ preventScroll: true });
+      main.current.scrollTop = 0;
+      main.current.scrollLeft = 0;
+      const shell = main.current.parentElement;
+      if (shell) shell.scrollTop = 0;
+    }
+    window.scrollTo({ top: 0 });
+  }, [navigationCount]);
   const practice = useCallback(
     (id: string, revision?: number) => {
       navigate("practice", () => {
@@ -168,21 +228,43 @@ export default function App() {
   );
   const openSession = useCallback(
     (id: string) => {
-      sessionStorage.setItem("forgepad.session", id);
-      navigate("interview");
+      navigate(
+        "interview",
+        () => sessionStorage.setItem("forgepad.session", id),
+        true,
+      );
     },
     [navigate],
   );
   const openRoadmap = useCallback(
     (id: string) => {
-      sessionStorage.setItem("forgepad.roadmap", id);
-      navigate("roadmaps");
+      navigate(
+        "roadmaps",
+        () => sessionStorage.setItem("forgepad.roadmap", id),
+        true,
+      );
     },
     [navigate],
   );
+  const openQuestion = useCallback(
+    (question: Question) => {
+      if (question.session_id) openSession(question.session_id);
+      else
+        practice(
+          question.id,
+          questionState(question) === "in_progress"
+            ? question.draft_version
+            : undefined,
+        );
+    },
+    [openSession, practice],
+  );
   function settings(section = "general") {
-    sessionStorage.setItem("forgepad.settings.section", section);
-    navigate("settings");
+    navigate(
+      "settings",
+      () => sessionStorage.setItem("forgepad.settings.section", section),
+      true,
+    );
   }
   useEffect(() => {
     let live = true;
@@ -216,7 +298,9 @@ export default function App() {
         if (live) stop = fn;
         else fn();
       })
-      .catch((e) => setError(message(e)));
+      .catch((error) => {
+        if (live) setEventError(message(error));
+      });
     return () => {
       live = false;
       stop?.();
@@ -261,6 +345,12 @@ export default function App() {
     page === "settings"
       ? "Settings"
       : navigation.find((n) => n.id === activePage)?.label;
+  const loading =
+    (page === "questions" && !ready.questions) ||
+    (page === "progress" && !ready.progress);
+  const syncErrors = Object.entries(resourceErrors).filter(
+    (entry): entry is [WorkspaceResource, string] => Boolean(entry[1]),
+  );
   function toggleSidebar() {
     sidebarInteraction.current = true;
     const hidden = !sidebarHidden;
@@ -357,25 +447,44 @@ export default function App() {
               <span
                 className={`status-dot ${health?.runner.available ? "" : "muted"}`}
               />
-              {health?.runner.available ? "Runner ready" : "Set up runner"}
+              {resourceErrors.health
+                ? "Runner status unavailable"
+                : !health
+                  ? "Checking runner…"
+                  : health.runner.available
+                    ? "Runner ready"
+                    : "Set up runner"}
             </button>
             <button
               className="icon-button"
               aria-label="Refresh workspace"
-              onClick={() => {
-                void refresh();
-                environment();
-              }}
+              onClick={refreshAll}
             >
               <RefreshCw size={14} />
             </button>
           </div>
         </header>
-        <main id="main" tabIndex={-1}>
-          {error && (
+        <main id="main" ref={main} tabIndex={-1} aria-label={title}>
+          {syncErrors.length > 0 && (
             <div className="error-banner" role="alert">
-              {error}
-              <button onClick={() => void refresh()}>Retry</button>
+              <div>
+                {syncErrors.map(([resource, error]) => (
+                  <div key={resource}>
+                    {resourceLabels[resource]}: {error}
+                  </div>
+                ))}
+              </div>
+              <button onClick={refreshAll}>Retry</button>
+            </div>
+          )}
+          {navigationError && (
+            <div className="error-banner" role="alert">
+              {navigationError}
+            </div>
+          )}
+          {eventError && (
+            <div className="error-banner" role="alert">
+              Live updates: {eventError}
             </div>
           )}
           {loading ? (
@@ -392,12 +501,8 @@ export default function App() {
             >
               {inPractice && (
                 <div className="practice-hub-header">
-                  <div className="hub-heading">
+                  <div className="hub-heading sr-only">
                     <h1>Practice</h1>
-                    <p>
-                      Solve firmware questions, test your code, and review your
-                      progress.
-                    </p>
                   </div>
                   <nav className="hub-tabs" aria-label="Practice modes">
                     {practiceTabs.map((tab) => (
@@ -420,20 +525,28 @@ export default function App() {
               <div className={inPractice ? "practice-hub-content" : undefined}>
                 {page === "dashboard" && (
                   <Dashboard
+                    refreshToken={dashboardRefresh}
+                    onInterview={() => navigate("interview")}
                     onPractice={practice}
                     onSession={openSession}
                     onProgress={() => navigate("progress")}
                     onRoadmap={openRoadmap}
                     onSettings={() => settings("github")}
-                    onBrowse={(topic = "") =>
+                    onBrowse={(topic = "", minutes = 0) =>
                       navigate("questions", () =>
-                        setLibraryFilters((current) => ({ ...current, topic })),
+                        setLibraryFilters({
+                          ...defaultLibraryFilters,
+                          topic,
+                          minutes,
+                        }),
                       )
                     }
                   />
                 )}
                 {page === "roadmaps" && (
                   <RoadmapsPage
+                    questions={questions}
+                    key={routeInstance}
                     onPractice={practice}
                     onInterview={openSession}
                   />
@@ -479,6 +592,7 @@ export default function App() {
                   ))}
                 {page === "interview" && (
                   <Interview
+                    key={routeInstance}
                     questions={questions}
                     health={health}
                     theme={resolvedTheme}
@@ -487,9 +601,13 @@ export default function App() {
                 )}
                 {page === "progress" && (
                   <ProgressPage
-                    onBrowse={(topic = "") =>
+                    onBrowse={(topic = "", minutes = 0) =>
                       navigate("questions", () =>
-                        setLibraryFilters((current) => ({ ...current, topic })),
+                        setLibraryFilters({
+                          ...defaultLibraryFilters,
+                          topic,
+                          minutes,
+                        }),
                       )
                     }
                     onDashboard={() => navigate("dashboard")}
@@ -501,6 +619,7 @@ export default function App() {
                 )}
                 {page === "settings" && (
                   <SettingsPage
+                    key={routeInstance}
                     theme={theme}
                     onTheme={setTheme}
                     onReset={refresh}
@@ -522,7 +641,7 @@ export default function App() {
         open={search}
         onOpenChange={setSearch}
         questions={questions}
-        onPractice={practice}
+        onQuestion={openQuestion}
         onNavigate={navigate}
       />
     </div>

@@ -1,5 +1,13 @@
 # ForgePad release notes
 
+## 0.3.11 — 2026-12-12
+
+### Improved
+- Pick up a draft, follow a learning path, or find a question that fits a 15-minute break directly from the redesigned dashboard.
+- Filter the library by estimated duration, see progress at a glance and use clearer keyboard-accessible actions.
+- Recover from individual loading errors without losing other workspace data. Search opens the saved draft or interview when available.
+- Prevent outdated import validation from approving changed JSON and start a timed interview on the selected path in the browser.
+
 ## 0.3.10 — 2026-10-18
 
 ### Improved

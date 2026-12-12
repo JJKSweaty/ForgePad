@@ -7,6 +7,7 @@ export type LibraryFilters = {
   bookmarked: boolean;
   archived: boolean;
   sort: string;
+  minutes: number;
 };
 export const defaultLibraryFilters: LibraryFilters = {
   query: "",
@@ -17,4 +18,5 @@ export const defaultLibraryFilters: LibraryFilters = {
   bookmarked: false,
   archived: false,
   sort: "recent",
+  minutes: 0,
 };

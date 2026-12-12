@@ -457,3 +457,42 @@ test("since date and rendered attempts agree when profile and browser timezones 
     "Not recorded",
   );
 });
+
+test("short session replaces stale filters, then opens a matching question", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.getByLabel("Search questions").fill("unmatched-for-short-session");
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: "15 min or less" }).click();
+  await expect(page.getByLabel("Practice time limit")).toHaveValue("15");
+  await expect(page.getByLabel("Search questions")).toHaveValue("");
+  const rows = page.locator(".library-row");
+  await expect(rows.first()).toBeVisible();
+  for (const row of await rows.all()) {
+    const time = (await row.innerText()).match(/(\d+) min/i);
+    expect(Number(time?.[1])).toBeLessThanOrEqual(15);
+  }
+  await rows.first().locator(".row-open-target").click();
+  await expect(page.locator(".workspace-status")).toBeVisible();
+});
+
+test("a timed roadmap interview starts on the selected path", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Practice", exact: true }).click();
+  await page.getByRole("button", { name: "Roadmaps", exact: true }).click();
+  const start = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/interviews") && r.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "30-minute interview" }).click();
+  const response = await start;
+  expect(response.ok()).toBe(true);
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+});

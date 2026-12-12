@@ -245,7 +245,7 @@ export function Heatmap({
           }}
         >
           <Popover.Anchor virtualRef={anchor} />
-          <p id={instructions} className="muted-text calendar-instructions">
+          <p id={instructions} className="sr-only">
             Use arrow keys to move between days, Home / End within a week, and
             Enter or Space for details. Daily counts are also available below.
           </p>

@@ -37,8 +37,17 @@ export function QuestionBank({
   filters: LibraryFilters;
   onFiltersChange: Dispatch<SetStateAction<LibraryFilters>>;
 }) {
-  const { query, type, difficulty, topic, status, bookmarked, archived, sort } =
-    filters;
+  const {
+    query,
+    type,
+    difficulty,
+    topic,
+    status,
+    bookmarked,
+    archived,
+    sort,
+    minutes,
+  } = filters;
   const update = <K extends keyof LibraryFilters>(
     key: K,
     value: LibraryFilters[K],
@@ -50,6 +59,7 @@ export function QuestionBank({
   const setStatus = (value: string) => update("status", value);
   const setBookmarked = (value: boolean) => update("bookmarked", value);
   const setArchived = (value: boolean) => update("archived", value);
+  const setMinutes = (value: number) => update("minutes", value);
   const setSort = (value: string) => update("sort", value);
   const [search, setSearch] = useState(() => query.trim().toLowerCase()),
     [importing, setImporting] = useState(false),
@@ -57,18 +67,35 @@ export function QuestionBank({
     [page, setPage] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const statusPrefix = useId();
+  const results = useRef<HTMLElement>(null);
+  function changePage(next: number) {
+    setPage(next);
+    results.current?.scrollIntoView({ block: "start" });
+    results.current?.focus({ preventScroll: true });
+  }
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim().toLowerCase()), 180);
     return () => clearTimeout(timer);
   }, [query]);
   useEffect(() => {
     setPage(0);
-  }, [search, type, difficulty, topic, status, bookmarked, archived, sort]);
+  }, [
+    search,
+    type,
+    difficulty,
+    topic,
+    status,
+    bookmarked,
+    archived,
+    sort,
+    minutes,
+  ]);
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (
         e.key === "/" &&
+        !document.querySelector('[role="dialog"]') &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -92,6 +119,7 @@ export function QuestionBank({
           (q) =>
             (archived || !q.archived) &&
             (!bookmarked || q.bookmarked) &&
+            (!minutes || q.duration_minutes <= minutes) &&
             (!type || q.type === type) &&
             (!difficulty || q.difficulty === difficulty) &&
             (!topic || q.topics.includes(topic)) &&
@@ -132,11 +160,13 @@ export function QuestionBank({
       status,
       search,
       sort,
+      minutes,
     ],
   );
   const pages = Math.max(1, Math.ceil(filtered.length / 40)),
     current = Math.min(page, pages - 1);
   const chips: [string, () => void][] = [];
+  if (minutes) chips.push([`Up to ${minutes} min`, () => setMinutes(0)]);
   if (query) chips.push([`Search: ${query}`, () => setQuery("")]);
   if (type) chips.push([readable(type), () => setType("")]);
   if (difficulty) chips.push([difficulty, () => setDifficulty("")]);
@@ -149,6 +179,7 @@ export function QuestionBank({
   if (bookmarked) chips.push(["Bookmarked", () => setBookmarked(false)]);
   if (archived) chips.push(["Including archived", () => setArchived(false)]);
   const clear = () => {
+    setMinutes(0);
     setQuery("");
     setType("");
     setDifficulty("");
@@ -230,11 +261,30 @@ export function QuestionBank({
           <input
             ref={input}
             aria-label="Search questions"
-            placeholder="Search title, topics, keywords…  /"
+            placeholder="Find a question by title, topic or keyword"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <kbd aria-hidden="true">/</kbd>
         </label>
+        <div className="library-switches">
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={bookmarked}
+              onChange={(e) => setBookmarked(e.target.checked)}
+            />
+            Bookmarked
+          </label>
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={archived}
+              onChange={(e) => setArchived(e.target.checked)}
+            />
+            Show archived
+          </label>
+        </div>
         <div className="filters">
           <select
             aria-label="Question type"
@@ -283,6 +333,18 @@ export function QuestionBank({
             ))}
           </select>
           <select
+            aria-label="Practice time limit"
+            value={minutes}
+            onChange={(e) => setMinutes(Number(e.target.value))}
+          >
+            <option value={0}>Any length</option>
+            {[15, 30, 45].map((n) => (
+              <option key={n} value={n}>
+                Up to {n} min
+              </option>
+            ))}
+          </select>
+          <select
             aria-label="Sort questions"
             value={sort}
             onChange={(e) => setSort(e.target.value)}
@@ -298,22 +360,6 @@ export function QuestionBank({
               </option>
             ))}
           </select>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={bookmarked}
-              onChange={(e) => setBookmarked(e.target.checked)}
-            />
-            Bookmarked
-          </label>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={archived}
-              onChange={(e) => setArchived(e.target.checked)}
-            />
-            Show archived
-          </label>
         </div>
       </div>
       {chips.length > 0 && (
@@ -322,9 +368,9 @@ export function QuestionBank({
           role="group"
           aria-label="Active library filters"
         >
-          {chips.map(([label, remove]) => (
+          {chips.map(([label, remove], i) => (
             <button
-              key={label}
+              key={`${i}-${label}`}
               onClick={remove}
               aria-label={`Remove filter ${label}`}
             >
@@ -338,10 +384,19 @@ export function QuestionBank({
         </div>
       )}
       <div className="list-caption">
-        <span role="status">{filtered.length} questions</span>
-        <span>Progress is saved automatically from your work</span>
+        <span role="status">
+          {filtered.length} {filtered.length === 1 ? "question" : "questions"}
+        </span>
+        <span>
+          {filtered.filter((q) => questionState(q) === "in_progress").length} in
+          progress ·{" "}
+          {filtered.filter((q) => questionState(q) === "needs_review").length}{" "}
+          to review
+        </span>
       </div>
       <section
+        ref={results}
+        tabIndex={-1}
         className="question-list dense-list"
         aria-label="Question Library"
       >
@@ -354,7 +409,7 @@ export function QuestionBank({
             <button
               className="row-open-target"
               onClick={() => open(q)}
-              aria-label={`Open ${q.title}`}
+              aria-label={`${questionAction(q)} ${q.title}`}
               aria-describedby={`${statusPrefix}-${q.id}`}
               title={`${questionAction(q)} ${q.title}`}
             />
@@ -366,10 +421,10 @@ export function QuestionBank({
                 <span>{q.difficulty}</span>
                 <span>{q.duration_minutes} min</span>
               </div>
-              <span className="library-row-topics" title={q.description}>
-                {q.topics.join(" · ")}
-              </span>
             </div>
+            <span className="library-row-topics" title={q.topics.join(" · ")}>
+              {q.topics.join(" · ")}
+            </span>
             <div
               className="question-status-stack"
               id={`${statusPrefix}-${q.id}`}
@@ -434,7 +489,10 @@ export function QuestionBank({
       </section>
       {pages > 1 && (
         <nav className="pagination" aria-label="Question pages">
-          <button disabled={current === 0} onClick={() => setPage(current - 1)}>
+          <button
+            disabled={current === 0}
+            onClick={() => changePage(current - 1)}
+          >
             Previous
           </button>
           <span>
@@ -442,7 +500,7 @@ export function QuestionBank({
           </span>
           <button
             disabled={current + 1 === pages}
-            onClick={() => setPage(current + 1)}
+            onClick={() => changePage(current + 1)}
           >
             Next
           </button>
@@ -480,7 +538,16 @@ function ImportDialog({
       errors: string[];
     } | null>(null),
     [published, setPublished] = useState(false);
+  // A validation token must never outlive the text that was checked.
+  const sourceRevision = useRef(0);
+  function editSource(text: string) {
+    sourceRevision.current += 1;
+    setSource(text);
+    setErrors([]);
+    setPreview(null);
+  }
   async function validate() {
+    const revision = sourceRevision.current;
     setBusy(true);
     setErrors([]);
     setPreview(null);
@@ -491,10 +558,11 @@ function ImportDialog({
         token?: string;
         errors: string[];
       }>("/imports/validate", { question: JSON.parse(source) });
+      if (sourceRevision.current !== revision) return;
       setPreview(result);
       setErrors(result.errors ?? []);
     } catch (e) {
-      setErrors([message(e)]);
+      if (sourceRevision.current === revision) setErrors([message(e)]);
     } finally {
       setBusy(false);
     }
@@ -651,11 +719,22 @@ function ImportDialog({
                 <input
                   type="file"
                   accept=".json,application/json"
+                  disabled={busy}
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (file) {
-                      setSource(await file.text());
-                      setPreview(null);
+                    if (!file) return;
+                    e.target.value = "";
+                    const revision = ++sourceRevision.current;
+                    setPreview(null);
+                    setBusy(true);
+                    try {
+                      const text = await file.text();
+                      if (sourceRevision.current === revision) editSource(text);
+                    } catch (e) {
+                      if (sourceRevision.current === revision)
+                        setErrors([message(e)]);
+                    } finally {
+                      setBusy(false);
                     }
                   }}
                 />
@@ -670,11 +749,8 @@ function ImportDialog({
               '{\n  "schema_version": "1.0",\n  "id": "your-question",\n  ...\n}'
             }
             value={source}
-            onChange={(e) => {
-              setSource(e.target.value);
-              setPreview(null);
-              setErrors([]);
-            }}
+            readOnly={busy && !!preview?.token}
+            onChange={(e) => editSource(e.target.value)}
           />
           {errors.length > 0 && (
             <div className="error-banner" role="alert">

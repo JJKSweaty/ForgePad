@@ -76,7 +76,7 @@ it("filters, searches, resumes the pinned draft and keeps row controls independe
     screen.getByLabelText("Progress status"),
     "in_progress",
   );
-  expect(screen.getByRole("status").textContent).toBe("1 questions");
+  expect(screen.getByRole("status").textContent).toBe("1 question");
   await user.click(
     screen.getByRole("button", { name: "Bookmark DMA alignment" }),
   );
@@ -90,7 +90,9 @@ it("filters, searches, resumes the pinned draft and keeps row controls independe
   );
   await user.click(await screen.findByRole("button", { name: "Archive" }));
   expect(open).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Open DMA alignment" }));
+  await user.click(
+    screen.getByRole("button", { name: "Resume DMA alignment" }),
+  );
   expect(open).toHaveBeenCalledWith("alignment", 1);
   await user.click(screen.getByRole("button", { name: "Clear filters" }));
   await user.keyboard("/");
@@ -99,10 +101,10 @@ it("filters, searches, resumes the pinned draft and keeps row controls independe
   );
   await user.type(screen.getByLabelText("Search questions"), "overflowing");
   await waitFor(() =>
-    expect(screen.getByRole("status").textContent).toBe("1 questions"),
+    expect(screen.getByRole("status").textContent).toBe("1 question"),
   );
   expect(
-    screen.queryByRole("button", { name: "Open Interrupt priorities" }),
+    screen.queryByRole("button", { name: "Start Interrupt priorities" }),
   ).toBeNull();
 });
 it("routes Resume to the saved mock interview without creating a session", async () => {
@@ -118,7 +120,7 @@ it("routes Resume to the saved mock interview without creating a session", async
     />,
   );
   await userEvent.click(
-    screen.getByRole("button", { name: "Open DMA alignment" }),
+    screen.getByRole("button", { name: "Resume DMA alignment" }),
   );
   expect(onSession).toHaveBeenCalledWith("existing");
   expect(post).not.toHaveBeenCalled();
@@ -392,12 +394,14 @@ it("keeps current progress and historical completion distinct when filtering and
       refresh={async () => {}}
     />,
   );
-  const done = screen.getByRole("button", { name: "Open Completed exercise" });
+  const done = screen.getByRole("button", { name: "Retry Completed exercise" });
   expect(
     document.getElementById(done.getAttribute("aria-describedby")!)
       ?.textContent,
   ).toBe("Completed");
-  const review = screen.getByRole("button", { name: "Open Review exercise" });
+  const review = screen.getByRole("button", {
+    name: "Practice again Review exercise",
+  });
   expect(
     document.getElementById(review.getAttribute("aria-describedby")!)
       ?.textContent,
@@ -410,10 +414,61 @@ it("keeps current progress and historical completion distinct when filtering and
     screen.getByLabelText("Progress status"),
     "completed",
   );
-  expect(screen.getByRole("status").textContent).toBe("1 questions");
+  expect(screen.getByRole("status").textContent).toBe("1 question");
   expect(
-    screen.queryByRole("button", { name: "Open Review exercise" }),
+    screen.queryByRole("button", { name: "Practice again Review exercise" }),
   ).toBeNull();
   await userEvent.click(done);
   expect(onPractice).toHaveBeenCalledWith("done", undefined);
+});
+
+it("includes the duration boundary and removes the limit independently", async () => {
+  const user = userEvent.setup();
+  render(
+    <QuestionBank
+      questions={[
+        question,
+        { ...question, id: "quick", title: "ISR", duration_minutes: 15 },
+      ]}
+      onPractice={vi.fn()}
+      refresh={vi.fn()}
+    />,
+  );
+  await user.selectOptions(screen.getByLabelText("Practice time limit"), "15");
+  expect(screen.getByRole("status").textContent).toBe("1 question");
+  expect(screen.getByRole("button", { name: "Start ISR" })).toBeTruthy();
+  await user.click(
+    screen.getByRole("button", { name: "Remove filter Up to 15 min" }),
+  );
+  expect(screen.getByRole("status").textContent).toBe("2 questions");
+});
+
+it("discards validation responses when the package changes before validation finishes", async () => {
+  const user = userEvent.setup();
+  let resolve!: (value: unknown) => void;
+  post.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        resolve = r;
+      }),
+  );
+  render(
+    <QuestionBank
+      questions={[question]}
+      onPractice={vi.fn()}
+      refresh={vi.fn()}
+    />,
+  );
+  await user.click(screen.getByLabelText("Library actions"));
+  await user.click(await screen.findByText("Import questions"));
+  const input = await screen.findByLabelText("Question JSON");
+  fireEvent.change(input, { target: { value: '{"id":"before"}' } });
+  await user.click(screen.getByText("Validate package"));
+  expect(post).toHaveBeenCalledWith("/imports/validate", {
+    question: { id: "before" },
+  });
+  fireEvent.change(input, { target: { value: '{"id":"after"}' } });
+  resolve({ valid: true, token: "earlier", errors: [] });
+  await screen.findByText("Validate package");
+  expect(screen.queryByText("Confirm and publish")).toBeNull();
 });

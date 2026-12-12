@@ -94,7 +94,7 @@ textarea:focus-visible {
 .practice-hub-header {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 22px 40px 0;
+  padding: 4px 40px 0;
 }
 .hub-heading {
   display: flex;
@@ -137,7 +137,7 @@ textarea:focus-visible {
   background: transparent;
 }
 .practice-hub-content > .page {
-  padding-top: 26px;
+  padding-top: 20px;
 }
 .practice-hub-content .practice-page {
   max-width: none;
