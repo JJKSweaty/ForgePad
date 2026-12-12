@@ -292,9 +292,18 @@ test("autosaved drafts reopen and checkpoints restore independently with keyboar
   await dialog
     .getByRole("button", { name: "Reset draft to starter files" })
     .click();
-  await expect(page.locator(".view-lines")).toContainText(
-    "Implement the declared function",
-  );
+  const editor = page.locator(".view-lines");
+  await expect(editor).toContainText("bool align_up");
+  await expect(editor).toContainText("return false;");
+  await expect(editor).not.toContainText(/checkpoint_value|autosaved_value/);
+  await expect
+    .poll(async () => {
+      const draft = await (await page.request.get("/api/drafts/align-up")).json();
+      return draft.files["exercise.c"];
+    })
+    .toMatch(
+      /^#include\s+"exercise\.h"\s+bool align_up\(uint32_t value,\s*uint32_t alignment,\s*uint32_t \*out\)\s*\{\s*\/\* TODO:[^*]*\*\/\s*return false;\s*\}\s*$/,
+    );
 });
 
 test("execution feedback links compiler locations and clears stale editor markers", async ({
@@ -375,23 +384,37 @@ test("C syntax uses distinct colors for functions, types, variables and literals
   for (const theme of ["light", "dark"]) {
     if (theme === "dark")
       await page.getByRole("button", { name: "Use dark appearance" }).click();
-    const tokenColors = () =>
-      page.locator(".view-lines").evaluate((root) => {
-        const spans = [...root.querySelectorAll("span")];
-        return ["colorful", "uint32_t", "value", "return", "42"].map((text) => {
-          const element = spans.find(
-            (s) => s.textContent?.trim() === text && !s.querySelector("span"),
+    await expect
+      .poll(() =>
+        page.locator(".view-lines").evaluate((root) => {
+          const spans = [...root.querySelectorAll("span")];
+          const colors = ["colorful", "uint32_t", "value", "return", "42"].map(
+            (text) => {
+              const token = spans.find(
+                (s) => s.textContent?.trim() === text && !s.querySelector("span"),
+              );
+              return token ? getComputedStyle(token).color : null;
+            },
           );
-          return element ? getComputedStyle(element).color : "missing";
-        });
-      });
-    await expect
-      .poll(async () => new Set(await tokenColors()).size)
-      .toBeGreaterThanOrEqual(4);
-    expect(await tokenColors()).not.toContain("missing");
-    await expect
-      .poll(async () => (await tokenColors())[0])
-      .toBe(theme === "dark" ? "rgb(255, 213, 128)" : "rgb(121, 94, 38)");
+          if (colors.some((color) => !color)) return "waiting for tokens";
+          const luminance = (color: string) =>
+            color.match(/[\d.]+/g)!.slice(0, 3)
+              .map((component) => Number(component) / 255)
+              .map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+              .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+          const surface = root.closest(".monaco-editor")!.querySelector(".monaco-editor-background")!;
+          const bg = luminance(getComputedStyle(surface).backgroundColor);
+          return {
+            theme: bg > 0.5 ? "light" : "dark",
+            distinct: new Set(colors).size,
+            readable: colors.every((color) => {
+              const fg = luminance(color!);
+              return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) >= 4.5;
+            }),
+          };
+        }),
+      )
+      .toEqual({ theme, distinct: 5, readable: true });
     await page.screenshot({
       path: testInfo.outputPath(`syntax-${theme}.png`),
       fullPage: true,
