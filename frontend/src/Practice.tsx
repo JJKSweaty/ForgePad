@@ -1,3 +1,4 @@
+import { practiceStarters } from "./starterFiles";
 import {
   coachText,
   createWorkspace,
@@ -211,7 +212,8 @@ export default function Practice({
         `/drafts/${encodeURIComponent(questionId)}${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : questionVersion ? `?version=${questionVersion}` : ""}`,
       ),
     ])
-      .then(([q, d]) => {
+      .then(([rawQuestion, rawDraft]) => {
+        const [q, d] = practiceStarters(rawQuestion, rawDraft);
         if (!live) return;
         let next: Draft;
         try {
