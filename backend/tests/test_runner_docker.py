@@ -29,6 +29,39 @@ def single_question(**kwargs):
     return q
 
 
+@pytest.fixture
+def checked_run(runner, monkeypatch):
+    """Report bounded diagnostics even when pytest abbreviates nested result dictionaries."""
+    failures = []
+    container = runner._container
+
+    def record(image, command, *args, **kwargs):
+        process = container(image, command, *args, **kwargs)
+        if process.returncode or process.timeout or process.oom or process.overflow:
+            failures.append(
+                f"{command[0]} exit={process.returncode} timeout={process.timeout} "
+                f"oom={process.oom} overflow={process.overflow} stderr={process.stderr[:1024]!r}"
+            )
+        return process
+
+    monkeypatch.setattr(runner, "_container", record)
+
+    def check(package, files, expected, **kwargs):
+        failures.clear()
+        result = runner.run(package, files, **kwargs)
+        if result["status"] != expected:
+            cases = [
+                f"{case['id']}: {case['status']}" for case in result["tests"] if case["status"] != "passed"
+            ]
+            pytest.fail(
+                f"{package.get('id', 'submission')} expected {expected}, got {result['status']}: {cases}\n"
+                + "\n".join(failures[:4])
+            )
+        return result
+
+    return check
+
+
 def test_complete_suite_and_outputs_are_visible_in_both_modes(runner):
     source = (
         '#include <stdio.h>\nint main(void){int n; if(scanf("%d", &n)!=1)return 1; printf("%d\\n", 2*n);}'
@@ -108,15 +141,15 @@ def test_memory_exhaustion(runner, compiler, monkeypatch):
 
 
 @pytest.mark.parametrize("compiler", ["gcc", "clang"])
-def test_sanitizer_failure(runner, compiler):
+def test_sanitizer_failure(checked_run, compiler):
     q = single_question(sanitizers=True, compiler=compiler)
-    result = runner.run(
+    checked_run(
         q,
         {
             "main.c": "#include <stdlib.h>\nint main(int argc,char **argv){(void)argv;volatile int *p=malloc(sizeof(int));p[argc+2]=1;return p[0];}"
         },
+        "sanitizer_failure",
     )
-    assert result["status"] == "sanitizer_failure", result
 
 
 def test_runtime_cannot_read_fixture_or_write_root_or_use_network(runner):
@@ -176,7 +209,7 @@ def test_cancellation_and_cleanup(runner):
     assert not containers.stdout.strip()
 
 
-def test_all_seed_reference_solutions(runner):
+def test_all_seed_reference_solutions(checked_run):
     from pathlib import Path
 
     from forgepad.schema import Question
@@ -190,6 +223,5 @@ def test_all_seed_reference_solutions(runner):
     ]
     assert len(executable) >= 10
     for package in executable:
-        result = runner.run(package, package["reference_solution"], include_hidden=True)
-        assert result["status"] == "passed", (package["id"], result)
+        result = checked_run(package, package["reference_solution"], "passed", include_hidden=True)
         assert result["passed"] == result["total"] == len(package["test_config"]["tests"])
