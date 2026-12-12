@@ -1,5 +1,13 @@
 # BitReady release notes
 
+## 0.3.15 — 2026-12-12
+
+### Improved
+- Generate a portable question prompt, try C and theory packages, inspect starter files before publishing, and open the new exercise directly.
+
+### Fixed
+- Fresh alignment, debounce and bit-reversal exercises now include editable function bodies without changing saved drafts. Incomplete imported starter files prompt a correction before publication.
+
 ## 0.3.14 — 2026-12-12
 
 ### Improved
