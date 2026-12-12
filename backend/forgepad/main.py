@@ -124,7 +124,10 @@ class InterviewEvent(StrictModel):
     content: str | None = Field(default=None, max_length=30000)
 
 
-def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
+def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None, *, web_only=False):
+    # Hosted requests must never probe the host's loopback model or speech services,
+    # even if desktop provider environment variables happen to be present.
+    web_only = web_only or bool(os.getenv("VERCEL") or os.getenv("FORGEPAD_HOST"))
     data_path = db_path or os.getenv("FORGEPAD_DB", str(ROOT / "data" / "forgepad.sqlite3"))
     seed_path = Path(seed_dir) if seed_dir is not None else ROOT / "questions"
     session_lock = RLock()
@@ -156,8 +159,8 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
         else:
             runner_instance = runner or DockerRunner()
         app.state.runner = runner_instance
-        app.state.ai = ai or OllamaProvider()
-        app.state.speech = speech or LocalSpeechProvider()
+        app.state.ai = None if web_only else (ai or OllamaProvider())
+        app.state.speech = None if web_only else (speech or LocalSpeechProvider())
         if os.getenv("VERCEL"):
             from .cloud_runner import SynchronousQueue
             app.state.queue = SynchronousQueue(app.state.store, app.state.runner)
@@ -276,9 +279,9 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
         return {
             "status": "ok",
             "runner": app.state.runner.availability(),
-            "ai": app.state.ai.availability(),
-            "speech": app.state.speech.availability(),
-            "hosting": "cloud" if os.getenv("VERCEL") else "local",
+            "ai": {"available": False} if web_only else app.state.ai.availability(),
+            "speech": {"available": False} if web_only else app.state.speech.availability(),
+            "hosting": "cloud" if web_only else "local",
             "storage": "supabase" if os.getenv("SUPABASE_URL") else "sqlite",
         }
 
@@ -372,9 +375,9 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
                 raise HTTPException(400, "Question does not belong to this session")
             version = session["question_version"]
         question = question_or_404(question_id, version)
-        coaching = not any(s["state"] != "COMPLETE" for s in store().records("interviews"))
-        result = {**practice_question(question), **summary(question), "coaching_available": coaching}
-        if not coaching:
+        hints_allowed = not any(s["state"] != "COMPLETE" for s in store().records("interviews"))
+        result = {**practice_question(question), **summary(question), "coaching_available": hints_allowed and not web_only}
+        if not hints_allowed:
             result["hints"] = []
         return result
 
@@ -389,6 +392,8 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
 
     @app.post("/api/questions/{question_id}/coach")
     def coach(question_id: str, request: CoachRequest):
+        if web_only:
+            raise HTTPException(404, "Not available in the browser edition")
         question = question_or_404(question_id, request.question_version)
         if request.session_id:
             session = load_session(request.session_id)
@@ -701,7 +706,7 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
             for entry in record["transcript"][previous_messages:]:
                 store().add_replay(session_id, entry["role"], {"content": entry["content"]})
             store().add_replay(session_id, "control", {"action": request.type, "state": record["state"]})
-        if request.type == "message" and record["state"] != "COMPLETE" and getattr(app.state.ai, "model", ""):
+        if not web_only and request.type == "message" and record["state"] != "COMPLETE" and getattr(app.state.ai, "model", ""):
             try:
                 reply = app.state.ai.respond(
                     {
@@ -771,6 +776,8 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
 
     @app.post("/api/speech/transcribe")
     async def transcribe(file: UploadFile):
+        if web_only:
+            raise HTTPException(404, "Not available in the browser edition")
         data = await file.read(8 * 1024 * 1024 + 1)
         if not data or len(data) > 8 * 1024 * 1024:
             raise HTTPException(413, "Audio must contain 1 byte to 8 MiB")
@@ -791,6 +798,8 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None):
 
     @app.post("/api/speech/correct")
     def correct_transcript(request: TranscriptCorrection):
+        if web_only:
+            raise HTTPException(404, "Not available in the browser edition")
         question = question_or_404(request.question_id) if request.question_id else {}
         vocabulary = {key: question.get(key) for key in ("title", "topics", "prompt")}
         try:

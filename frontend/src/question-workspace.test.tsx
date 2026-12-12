@@ -16,7 +16,13 @@ vi.mock("./api", async (original) => ({
   api,
   post,
 }));
-vi.mock("./native", () => ({ native: false }));
+const runtime = vi.hoisted(() => ({ desktop: false }));
+vi.mock("./native", () => ({
+  get native() {
+    return runtime.desktop;
+  },
+  nativeEvents: async () => () => {},
+}));
 vi.mock("./usePracticeActivity", () => ({ usePracticeActivity: () => {} }));
 vi.mock("./CodeEditor", () => ({
   default: ({
@@ -75,6 +81,7 @@ function open(question: Question) {
   );
 }
 beforeEach(() => {
+  runtime.desktop = false;
   localStorage.clear();
   post.mockResolvedValue({ text: "How will you handle a full queue?" });
 });
@@ -83,6 +90,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 it("opens design questions in a studio, preserves the draft, and coaches from Hints", async () => {
+  runtime.desktop = true;
   const user = userEvent.setup();
   open(base);
   await screen.findByRole("heading", { name: "Build your approach" });
@@ -349,6 +357,7 @@ it("describes a runner failure without reporting a misleading zero-test pass cou
 });
 
 it("identifies OpenRouter coaching and its data flow before asking", async () => {
+  runtime.desktop = true;
   const user = userEvent.setup();
   open({ ...base, coach_provider: "openrouter", coach_model: "test/model" });
   await screen.findByRole("heading", { name: "Build your approach" });

@@ -60,6 +60,7 @@ export function SettingsPage({
 }) {
   const [section, setSection] = useState<Section>(() => {
       const s = sessionStorage.getItem("forgepad.settings.section");
+      if (!native && ["audio", "models"].includes(s ?? "")) return "general";
       return s && sectionAliases[s]
         ? sectionAliases[s]
         : sections.some(([id]) => id === s)
@@ -162,21 +163,23 @@ export function SettingsPage({
       />
       <div className="settings-layout">
         <nav className="settings-navigation" aria-label="Settings sections">
-          {sections.map(([id, label]) => (
-            <button
-              key={id}
-              aria-current={section === id ? "page" : undefined}
-              className={section === id ? "active" : ""}
-              onClick={() => {
-                setSection(id);
-                sessionStorage.setItem("forgepad.settings.section", id);
-                setError("");
-                setNotice("");
-              }}
-            >
-              {label}
-            </button>
-          ))}
+          {sections
+            .filter(([id]) => native || id !== "audio")
+            .map(([id, label]) => (
+              <button
+                key={id}
+                aria-current={section === id ? "page" : undefined}
+                className={section === id ? "active" : ""}
+                onClick={() => {
+                  setSection(id);
+                  sessionStorage.setItem("forgepad.settings.section", id);
+                  setError("");
+                  setNotice("");
+                }}
+              >
+                {label}
+              </button>
+            ))}
         </nav>
         <div className="settings-content">
           {error && (

@@ -301,16 +301,16 @@ export default function Interview({
               </label>
               <div className="notice">
                 <strong>
-                  {health?.ai.available
+                  {native && health?.ai.available
                     ? "AI interviewer configured"
                     : "Guided interview mode"}
                 </strong>
                 <p>
-                  {health?.ai.available
+                  {native && health?.ai.available
                     ? "Replies use the provider you configured in Settings → Interview & AI."
-                    : "Sessions use the question’s prepared prompts and follow-ups. Free-form AI responses are unavailable."}
+                    : "Use Next stage to move through prepared prompts and follow-ups. Responses are recorded for self-review."}
                 </p>
-                {onSettings && (
+                {native && onSettings && (
                   <button
                     type="button"
                     className="text-button"
@@ -560,15 +560,18 @@ export default function Interview({
                       Send response
                     </button>
                   </div>
-                  <TranscriptCleanup
-                    text={text}
-                    questionId={session.question_id}
-                    onApply={setText}
-                    disabled={busy || dictating || session.paused}
-                  />
+                  {native && (
+                    <TranscriptCleanup
+                      text={text}
+                      questionId={session.question_id}
+                      onApply={setText}
+                      disabled={busy || dictating || session.paused}
+                    />
+                  )}
                   <small>
-                    Live dictation stays editable. Review your answer, then send
-                    it.
+                    {native
+                      ? "Live dictation stays editable. Review your answer, then send it."
+                      : "Send your response, then choose Next stage."}
                   </small>
                 </form>
               )}

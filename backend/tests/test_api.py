@@ -552,3 +552,33 @@ def test_written_import_requires_validated_explicit_publish_and_survives_restart
             assert saved[field] == question[field]
         assert [q["id"] for q in reopened.get("/api/questions").json()].count(question["id"]) == 1
     assert runner.calls == []
+
+
+def test_hosted_guided_interview_does_not_construct_or_use_device_providers(tmp_path, package, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Hosted requests must not initialize local services")
+
+    monkeypatch.setenv("FORGEPAD_OLLAMA_MODEL", "should-never-load")
+    monkeypatch.setattr("forgepad.main.OllamaProvider", unexpected)
+    monkeypatch.setattr("forgepad.main.LocalSpeechProvider", unexpected)
+    directory = tmp_path / "questions"
+    directory.mkdir()
+    (directory / "question.json").write_text(json.dumps(package))
+    app = create_app(tmp_path / "web.sqlite3", directory, runner=FakeRunner(), web_only=True)
+    with TestClient(app, base_url="http://localhost") as client:
+        health = client.get("/api/health").json()
+        assert health["ai"] == health["speech"] == {"available": False}
+        detail = client.get("/api/questions/test-counter").json()
+        assert not detail["coaching_available"]
+        assert detail["hints"] == package["hints"]
+        assert client.post("/api/questions/test-counter/coach", json={"message": "hint"}).status_code == 404
+        assert client.post("/api/speech/correct", json={"text": "private"}).status_code == 404
+        assert client.post("/api/speech/transcribe", files={"file": ("test.wav", b"test")}).status_code == 404
+        session = client.post("/api/interviews", json={"question_id": "test-counter"}).json()
+        endpoint = f"/api/interviews/{session['id']}/events"
+        sent = client.post(endpoint, json={"type": "message", "content": "Define ownership."}).json()
+        assert sent["transcript"][-1]["content"] == "Define ownership."
+        assert len(sent["transcript"]) == len(session["transcript"]) + 1
+        next_stage = client.post(endpoint, json={"type": "advance"}).json()
+        assert next_stage["state"] != session["state"]
+        assert next_stage["transcript"][-1]["role"] == "interviewer"

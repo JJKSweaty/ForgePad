@@ -158,6 +158,7 @@ export default function VoiceInput({
       starting.current = false;
     }
   }
+  if (!native && import.meta.env.PROD) return null;
   return (
     <div className={`voice-input voice-${status}`}>
       <div className="voice-controls">

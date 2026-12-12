@@ -5,6 +5,9 @@
 ### Improved
 - Primary actions now use grayscale, with quiet ink-blue for focus, selection and the app mark.
 
+### Fixed
+- Keep desktop inference off in the browser edition. Prepared hints, written practice and guided mock interviews remain available without connecting a model.
+
 ## 0.3.13 — 2026-12-12
 
 ### Improved

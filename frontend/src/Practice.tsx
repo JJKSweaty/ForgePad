@@ -1119,19 +1119,20 @@ export default function Practice({
                 {!question.hints?.length && (
                   <p>No hints provided for this question.</p>
                 )}
-                {question.coaching_available === false ? (
-                  <p className="muted-text">
-                    Coaching is available in practice. Use the interviewer for
-                    clarifications during a strict interview.
-                  </p>
-                ) : (
-                  <QuestionCoach
-                    question={question}
-                    sessionId={sessionId}
-                    answer={workspace ? coachText(workspace) : answer}
-                    files={files}
-                  />
-                )}
+                {native &&
+                  (question.coaching_available === false ? (
+                    <p className="muted-text">
+                      Coaching is available in practice. Use the interviewer for
+                      clarifications during a strict interview.
+                    </p>
+                  ) : (
+                    <QuestionCoach
+                      question={question}
+                      sessionId={sessionId}
+                      answer={workspace ? coachText(workspace) : answer}
+                      files={files}
+                    />
+                  ))}
               </>
             ) : (
               <>
@@ -1368,7 +1369,7 @@ export default function Practice({
                           )
                         }
                       />
-                      {activeText.trim() && (
+                      {native && activeText.trim() && (
                         <TranscriptCleanup
                           key={activeSection}
                           text={activeText}
