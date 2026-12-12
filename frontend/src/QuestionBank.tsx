@@ -26,6 +26,7 @@ import "./authoring-instrument.css";
 import type { Question } from "./api";
 import { questionAction, questionState, stateLabels } from "./learning";
 import "./library-instrument.css";
+import { native } from "./native";
 
 const importRecoveryKey = "forgepad.authoring.import.v1";
 
@@ -46,6 +47,7 @@ export function QuestionBank({
   filters: LibraryFilters;
   onFiltersChange: Dispatch<SetStateAction<LibraryFilters>>;
 }) {
+  const desktopAuthor = native ? onAuthor : undefined;
   const {
     query,
     type,
@@ -227,18 +229,26 @@ export function QuestionBank({
           </p>
         </div>
         <div className="button-row">
-          {onAuthor && (
-            <button className="primary" onClick={onAuthor}>
+          {desktopAuthor && (
+            <button className="primary" onClick={desktopAuthor}>
               <Plus size={15} />
               Add question
             </button>
           )}
           <button
-            className="secondary"
+            className={desktopAuthor ? "secondary" : "primary"}
             data-import-entry
             onClick={() => setImporting(true)}
           >
-            <Upload size={14} /> Import JSON
+            {desktopAuthor ? (
+              <>
+                <Upload size={14} /> Import JSON
+              </>
+            ) : (
+              <>
+                <Plus size={15} /> Add question
+              </>
+            )}
           </button>
           <Popover.Root>
             <Popover.Trigger

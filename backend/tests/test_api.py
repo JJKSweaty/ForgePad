@@ -637,3 +637,48 @@ def test_hosted_publish_uses_staged_token_not_a_second_question_body():
         assert requests[0][2]["payload"]["question"] == {"id": "demo"}
         assert store.publish_import("one-use") == {"id": "demo"}
         assert requests[1] == ("POST", "/rest/v1/rpc/forgepad_publish_import", {"p_token": "one-use"})
+
+
+def test_exact_preview_alias_can_validate_and_publish_but_unrelated_hosts_cannot(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    aliases = {
+        "FORGEPAD_HOST": "configured.example.com",
+        "VERCEL_URL": "bitready-deployment-owner.vercel.app",
+        "VERCEL_BRANCH_URL": "bitready-git-work-bitready-hosted-owner.vercel.app",
+        "VERCEL_PROJECT_PRODUCTION_URL": "bitready-owner.vercel.app",
+    }
+    for name, host in aliases.items():
+        monkeypatch.setenv(name, host)
+    for key in ("VERCEL", "SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"):
+        monkeypatch.delenv(key, raising=False)
+    branch = aliases["VERCEL_BRANCH_URL"]
+    origin = f"https://{branch}"
+    example = Path(__file__).resolve().parents[2] / "frontend/src/importExamples/theory.json"
+    body = {"question": json.loads(example.read_text())}
+    app = create_app(tmp_path / "preview.sqlite3", tmp_path / "empty", runner=FakeRunner(), web_only=True)
+    with TestClient(app, base_url=origin) as client:
+        for domain in aliases.values():
+            result = client.post("/api/generator-prompt", headers={
+                "Origin": f"https://{domain}", "Host": domain,
+            }, json={"idea": "Check preview configuration"})
+            assert result.status_code == 200
+        for attacker in ("https://other.vercel.app", origin + ".evil.test", "http://" + branch,
+                         "https://user@" + branch, "http://localhost:5173", "null", origin + ":444"):
+            assert client.post("/api/imports/validate", headers={
+                "Origin": attacker, "X-Forwarded-Host": branch,
+            }, json=body).status_code == 403
+        assert client.post("/api/imports/validate", headers={
+            "Origin": origin, "Host": "other.vercel.app", "X-Forwarded-Host": branch,
+        }, json=body).status_code == 400
+        assert client.post("/api/imports/validate", headers={
+            "Origin": origin, "Sec-Fetch-Site": "cross-site",
+        }, json=body).status_code == 403
+        headers = {"Origin": origin, "Sec-Fetch-Site": "same-origin"}
+        staged = client.post("/api/imports/validate", headers=headers, json=body)
+        assert staged.status_code == 200 and staged.json()["valid"]
+        token = {"token": staged.json()["token"]}
+        assert client.post("/api/imports/publish", headers={
+            "Origin": "https://other.vercel.app", "X-Forwarded-Host": branch,
+        }, json=token).status_code == 403
+        assert client.post("/api/imports/publish", headers=headers, json=token).status_code == 201

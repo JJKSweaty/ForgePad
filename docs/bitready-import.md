@@ -1,6 +1,6 @@
 # Add a question with your own AI
 
-1. In **Practice → Import JSON**, choose **Generate an authoring prompt**. Select the type, difficulty, duration and, for code, C11 or C++17. Describe the API and the behavior you want. Generate and copy the prompt into your preferred assistant. BitReady builds instructions from the shared contract and schema; it does not send the idea to an AI.
+1. In **Practice → Add question** on the web (or **Practice → Import JSON** on desktop), choose **Generate an authoring prompt**. Select the type, difficulty, duration and, for code, C11 or C++17. Describe the API and the behavior you want. Generate and copy the prompt into your preferred assistant. BitReady builds instructions from the shared contract and schema; it does not send the idea to an AI.
 2. Paste one complete JSON object, with no code fences, or load a file. For ready-to-edit examples, use **C function** or **Theory**. Give each new question a unique lowercase ID and version 1. Raise the version only to intentionally revise an existing ID.
 3. **Validate package** checks the fields and, for executable packages, runs the author's reference against every public test. Check the wording and starter files in the preview. No package is added to the library until you choose **Confirm and publish**. Select **Open question** to practice.
 

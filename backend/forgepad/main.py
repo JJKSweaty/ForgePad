@@ -176,10 +176,30 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None, *
     @app.exception_handler(StorageConflict)
     async def storage_conflict(request, error):
         return JSONResponse(status_code=409, content={"detail": str(error)})
-    cloud_host = os.getenv("FORGEPAD_HOST", "")
-    hosts = ["localhost", "127.0.0.1", "[::1]"]
-    if cloud_host:
-        hosts += [cloud_host, "*.vercel.app"]
+    # Only server-provided exact domains can authorize browser writes. Never
+    # derive an origin from Host, Forwarded or X-Forwarded-Host.
+    domains = set()
+    if web_only:
+        for key in ("FORGEPAD_HOST", "VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+            domain = os.getenv(key, "").strip().lower()
+            if domain and all(label and label.isascii() and label.replace("-", "").isalnum()
+                              for label in domain.split(".")):
+                domains.add(domain)
+    if domains or os.getenv("VERCEL") or os.getenv("FORGEPAD_HOST"):
+        hosts = sorted(domains)
+        allowed = {f"https://{domain}" for domain in domains}
+    else:
+        hosts = ["localhost", "127.0.0.1", "[::1]"]
+        allowed = {
+            "http://127.0.0.1:5173", "http://localhost:5173",
+            "http://127.0.0.1:8000", "http://localhost:8000",
+        }
+        configured = os.getenv("FORGEPAD_UI_ORIGIN", "")
+        if configured:
+            parsed = urlparse(configured)
+            if (parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+                    and parsed.username is None and parsed.password is None):
+                allowed.add(configured.rstrip("/"))
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
     @app.middleware("http")
@@ -188,36 +208,12 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None, *
             return JSONResponse(status_code=503, content={"detail":
                 "Backend setup is incomplete: connect Supabase and configure the server database environment."})
         from .cloud_runner import request_oidc
-        oidc_token = request_oidc.set(request.headers.get("x-vercel-oidc-token", ""))
-        origin = request.headers.get("origin")
-        if origin:
-            parsed = urlparse(origin)
-            # The Vite proxy preserves its browser origin. Restrict to configured local UI ports.
-            allowed = {
-                "http://127.0.0.1:5173",
-                "http://localhost:5173",
-                "http://127.0.0.1:8000",
-                "http://localhost:8000",
-            }
-            configured = os.getenv("FORGEPAD_UI_ORIGIN", "")
-            if configured:
-                configured_url = urlparse(configured)
-                if configured_url.scheme == "http" and configured_url.hostname in {
-                    "127.0.0.1",
-                    "localhost",
-                    "::1",
-                }:
-                    allowed.add(configured.rstrip("/"))
-            if cloud_host:
-                allowed.add(f"https://{cloud_host}")
-                deployment_host = os.getenv("VERCEL_URL", "")
-                if deployment_host:
-                    allowed.add(f"https://{deployment_host}")
-            if origin.rstrip("/") not in allowed or parsed.username or parsed.password:
-                return JSONResponse(
-                    status_code=403,
-                    content={"detail": "Request origin is not a configured local BitReady UI."},
-                )
+        origins = request.headers.getlist("origin")
+        if origins and (len(origins) != 1 or origins[0] not in allowed):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "Request origin is not a configured BitReady UI."},
+            )
         if request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse(
                 status_code=403, content={"detail": "Cross-site requests to local data are blocked."}
@@ -231,6 +227,7 @@ def create_app(db_path=None, seed_dir=None, runner=None, ai=None, speech=None, *
                     return JSONResponse(status_code=413, content={"detail": "Request exceeds 10 MiB."})
                 chunks.append(chunk)
             request._body = b"".join(chunks)
+        oidc_token = request_oidc.set(request.headers.get("x-vercel-oidc-token", ""))
         try:
             return await call_next(request)
         finally:

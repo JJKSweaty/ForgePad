@@ -1,5 +1,14 @@
 # BitReady release notes
 
+## 0.3.16 — 2026-12-12
+
+### Improved
+- Open the JSON examples, portable AI prompt and reviewed publication flow directly from Add question in the online library.
+
+### Fixed
+- Browser authoring no longer redirects to a desktop-only settings page. The native app retains its full composer and separate JSON import.
+- Accept the configured Vercel branch address for validation and publishing while rejecting unrelated preview hosts.
+
 ## 0.3.15 — 2026-12-12
 
 ### Improved

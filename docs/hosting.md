@@ -55,3 +55,5 @@ vercel deploy --project prj_JWvABadS8rjH3VlTB1vvvFdpWx8J --scope jonathan-s-proj
 ```
 
 Inspect the resulting build and verify the API before calling it operational. Production hosting is configured, but Git-triggered automatic deployment has not been connected.
+
+Browser authoring requires an exact HTTPS origin and trusted host. Enable Vercel system environment variables for the deployment so the API can recognize `VERCEL_URL`, `VERCEL_BRANCH_URL` and `VERCEL_PROJECT_PRODUCTION_URL`. For a protected custom alias set `FORGEPAD_HOST` to the exact bare hostname (no scheme, path, port or wildcard). Never authorize an arbitrary forwarded hostname.

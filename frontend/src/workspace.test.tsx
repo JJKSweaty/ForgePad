@@ -93,11 +93,14 @@ it("keeps the sidebar to three destinations and nests every practice mode", asyn
       ?.getAttribute("aria-current"),
   ).toBe("page");
 });
-it("opens authoring from the library under Settings", async () => {
+it("keeps native authoring and standalone JSON import on desktop", async () => {
   const user = userEvent.setup();
   render(<App />);
   await screen.findByText("Dashboard content");
   await user.click(screen.getByRole("button", { name: "Practice" }));
+  expect(
+    await screen.findByRole("button", { name: "Import JSON" }),
+  ).toBeTruthy();
   await user.click(await screen.findByRole("button", { name: "Add question" }));
   await screen.findByText("Question authoring content");
   expect(sessionStorage.getItem("forgepad.settings.section")).toBe("authoring");

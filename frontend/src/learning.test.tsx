@@ -541,7 +541,7 @@ it("uses the direct JSON import entry, recovers discarded-dialog text, and publi
   render(
     <QuestionBank questions={[]} onPractice={vi.fn()} refresh={refresh} />,
   );
-  const entry = screen.getByRole("button", { name: "Import JSON" });
+  const entry = screen.getByRole("button", { name: "Add question" });
   entry.focus();
   await user.keyboard("{Enter}");
   const source = screen.getByLabelText("Question JSON");

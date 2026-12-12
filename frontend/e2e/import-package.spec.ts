@@ -8,7 +8,12 @@ test("a reviewed JSON package opens the actual starter and never the reference",
     page.getByRole("button", { name, exact: true });
   await page.goto("/");
   await button("Practice").click();
-  await button("Import JSON").click();
+  await expect(button("Add question")).toHaveClass(/primary/);
+  await expect(button("Import JSON")).toHaveCount(0);
+  await button("Add question").click();
+  await expect(
+    page.getByRole("dialog", { name: "Import a question" }),
+  ).toBeVisible();
   const dialog = page.getByRole("dialog");
   const source = dialog.getByLabel("Question JSON");
   await dialog.getByText("Generate an authoring prompt").click();
@@ -79,7 +84,7 @@ test("a theory prompt stays independent and the approved example opens a written
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Practice", exact: true }).click();
-  await page.getByRole("button", { name: "Import JSON" }).click();
+  await page.getByRole("button", { name: "Add question" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("Generate an authoring prompt").click();
   await dialog

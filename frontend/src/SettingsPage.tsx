@@ -60,7 +60,8 @@ export function SettingsPage({
 }) {
   const [section, setSection] = useState<Section>(() => {
       const s = sessionStorage.getItem("forgepad.settings.section");
-      if (!native && ["audio", "models"].includes(s ?? "")) return "general";
+      if (!native && ["audio", "models", "authoring"].includes(s ?? ""))
+        return "general";
       return s && sectionAliases[s]
         ? sectionAliases[s]
         : sections.some(([id]) => id === s)
@@ -164,7 +165,7 @@ export function SettingsPage({
       <div className="settings-layout">
         <nav className="settings-navigation" aria-label="Settings sections">
           {sections
-            .filter(([id]) => native || id !== "audio")
+            .filter(([id]) => native || (id !== "audio" && id !== "authoring"))
             .map(([id, label]) => (
               <button
                 key={id}
