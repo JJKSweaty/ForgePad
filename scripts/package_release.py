@@ -32,7 +32,7 @@ def notarize(path):
 
 def main():
     value = version()
-    bundle = ROOT / "src-tauri/target/release/bundle/macos/ForgePad.app"
+    bundle = ROOT / "src-tauri/target/release/bundle/macos/Signal Reps.app"
     for relative in (
         "Contents/MacOS/forgepad-worker",
         "Contents/MacOS/forgepad-mcp",
@@ -50,7 +50,7 @@ def main():
     sign(bundle, identity=identity)
     output = ROOT / "dist/release"
     output.mkdir(parents=True, exist_ok=True)
-    archive = output / f"ForgePad_{value}_aarch64.app.zip"
+    archive = output / f"SignalReps_{value}_aarch64.app.zip"
     run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(bundle), str(archive))
     if signed:
         notarize(archive)
@@ -58,16 +58,16 @@ def main():
         run("spctl", "--assess", "--type", "execute", "--verbose", str(bundle))
         archive.unlink()
         run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(bundle), str(archive))
-    dmg = output / f"ForgePad_{value}_aarch64.dmg"
+    dmg = output / f"SignalReps_{value}_aarch64.dmg"
     with tempfile.TemporaryDirectory(prefix="forgepad-dmg-") as directory:
         stage = Path(directory)
-        run("ditto", str(bundle), str(stage / "ForgePad.app"))
+        run("ditto", str(bundle), str(stage / "Signal Reps.app"))
         (stage / "Applications").symlink_to("/Applications")
         run(
             "hdiutil",
             "create",
             "-volname",
-            "ForgePad",
+            "Signal Reps",
             "-srcfolder",
             str(stage),
             "-ov",
@@ -89,14 +89,14 @@ def main():
         else "Ad-hoc signed; Apple notarization is not configured. On first launch macOS may require System Settings → Privacy & Security → Open Anyway."
     )
     (output / "release-notes.md").write_text(
-        f"Download the DMG below, open it, and drag ForgePad into Applications. Requires Apple Silicon and macOS 14+.\n\n{status}\n\n"
+        f"Download the DMG below, open it, and drag Signal Reps into Applications. Requires Apple Silicon and macOS 14+.\n\n{status}\n\n"
         f"For coding, install/start Docker Desktop or install Docker + Colima, then choose Settings → Workspace & data → Set up / repair runner.\n\n"
         + notes(value)
     )
     # Exercise extraction as a user would, then verify all signatures survived transport.
     with tempfile.TemporaryDirectory(prefix="forgepad-download-check-") as directory:
         run("ditto", "-x", "-k", str(archive), directory)
-        run("codesign", "--verify", "--deep", "--strict", str(Path(directory) / "ForgePad.app"))
+        run("codesign", "--verify", "--deep", "--strict", str(Path(directory) / "Signal Reps.app"))
     print(f"Verified release artifacts: {output}")
 
 

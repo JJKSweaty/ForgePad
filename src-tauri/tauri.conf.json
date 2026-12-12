@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ForgePad",
+  "productName": "Signal Reps",
   "version": "0.3.12",
   "identifier": "dev.forgepad.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "ForgePad",
+        "title": "Signal Reps",
         "width": 1440,
         "height": 950,
         "minWidth": 960,

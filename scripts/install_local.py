@@ -1,4 +1,4 @@
-"""Install a checked Mac build, then trash duplicate ForgePad bundles only."""
+"""Install a checked Mac build, then trash duplicate Signal Reps bundles only."""
 
 import argparse
 import json
@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ID = "dev.forgepad.desktop"
+LEGACY_NAME = "ForgePad.app"
 
 
 def bundle_version(bundle):
@@ -47,17 +48,27 @@ def find_bundles(roots):
                     children.remove(name)
 
 
+def check_installed_versions(installed, version):
+    # A retained legacy app can open the same database. Never install an older
+    # release over either name, even during the first upgrade after the rename.
+    for candidate in (installed, installed.with_name(LEGACY_NAME)):
+        current = bundle_version(candidate)
+        if current and version_key(current) > version_key(version):
+            raise ValueError(f"Keep the newer installed version {current}; refusing to install {version}")
+
+
 def cleanup_candidates(roots, installed, version):
     return [
         bundle for bundle in find_bundles(roots)
         if bundle.resolve() != installed.resolve()
+        and (installed.name != "Signal Reps.app" or bundle.name == installed.name)
         and version_key(bundle_version(bundle)) <= version_key(version)
     ]
 
 
 def verify(bundle):
     if not bundle_version(bundle):
-        raise ValueError("Choose a versioned ForgePad application bundle")
+        raise ValueError("Choose a versioned Signal Reps application bundle")
     for file in (
         "Contents/MacOS/forgepad-worker", "Contents/MacOS/forgepad-mcp",
         "Contents/MacOS/forgepad-speech", "Contents/Resources/_up_/sandbox/Dockerfile",
@@ -77,17 +88,16 @@ def move_to_trash(bundle, trash):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bundle", type=Path, default=ROOT / "src-tauri/target/release/bundle/macos/ForgePad.app")
+    parser.add_argument("--bundle", type=Path, default=ROOT / "src-tauri/target/release/bundle/macos/Signal Reps.app")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     source = args.bundle.resolve(strict=True)
-    installed = Path("/Applications/ForgePad.app")
+    installed = Path("/Applications/Signal Reps.app")
     version = bundle_version(source)
     verify(source)
     current = bundle_version(installed)
-    if current and version_key(current) > version_key(version):
-        raise ValueError(f"Keep the newer installed version {current}; refusing to install {version}")
+    check_installed_versions(installed, version)
     if installed.exists() and current is None:
         raise ValueError("The destination belongs to another application; leaving it untouched")
     if source == installed:
@@ -101,7 +111,7 @@ def main():
     if args.dry_run:
         report["cleanup_candidates"] = list(map(str, cleanup_candidates(roots, installed, version)))
     else:
-        staging = installed.parent / f".ForgePad-install-{uuid.uuid4().hex}.app"
+        staging = installed.parent / f".Signal Reps-install-{uuid.uuid4().hex}.app"
         previous = None
         try:
             subprocess.run(["ditto", str(source), str(staging)], check=True)
