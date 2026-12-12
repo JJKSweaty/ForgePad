@@ -1,5 +1,13 @@
 # BitReady release notes
 
+## 0.3.19 — 2026-12-12
+
+### Improved
+- Keep the design workspace usable when narrow interview controls wrap onto multiple lines.
+
+### Fixed
+- Give the diagram editor and written answer room to scroll so the toolbar and word count no longer cover Add component on small screens.
+
 ## 0.3.18 — 2026-12-12
 
 ### Fixed

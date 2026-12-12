@@ -384,11 +384,13 @@ test("embedded interview workspaces keep timer, actions, restrictions and graph 
     .getByRole("tablist", { name: "Interview workspace" })
     .getByRole("tab", { name: "Design studio", exact: true })
     .click();
-  for (const size of [
+  const sizes = [
     { width: 1280, height: 720 },
     { width: 1024, height: 600 },
+    { width: 960, height: 640 },
     { width: 390, height: 844 },
-  ]) {
+  ];
+  for (const size of sizes) {
     await page.setViewportSize(size);
     await expect(
       page.getByRole("button", { name: "Pause", exact: true }),
@@ -426,10 +428,23 @@ test("embedded interview workspaces keep timer, actions, restrictions and graph 
     name: "Architecture diagram",
     exact: true,
   });
-  await canvas.getByLabel("New component label").fill("Sample queue");
-  await canvas
-    .getByRole("button", { name: "Add component", exact: true })
-    .click();
+  const add = canvas.getByRole("button", { name: "Add component", exact: true });
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    await canvas.getByLabel("New component label").fill("Sample queue");
+    await add.scrollIntoViewIfNeeded();
+    await expect.poll(() => add.evaluate((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }), { message: `Add component receives clicks at ${size.width}×${size.height}` }).toBe(true);
+    await add.click();
+    await expect(canvas.locator(".react-flow__node")).toHaveCount(1);
+    await noDocumentOverflow(page);
+    if (size !== sizes.at(-1)) {
+      await canvas.getByRole("button", { name: "Undo diagram" }).click();
+      await expect(canvas.locator(".react-flow__node")).toHaveCount(0);
+    }
+  }
   await page
     .getByRole("button", { name: "Submit response", exact: true })
     .click();

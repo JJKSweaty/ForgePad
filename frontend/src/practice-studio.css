@@ -402,6 +402,14 @@
   min-height: 0;
   min-width: 0;
   padding: 12px 16px 6px;
+  /* When interview actions wrap, scroll the editor rather than compressing
+     its controls between the writing toolbar and word count. */
+  overflow-y: auto;
+}
+.practice-page .reasoning-workspace > .design-canvas {
+  flex: 1 0 auto;
+  min-height: 260px;
+  overflow: visible;
 }
 .practice-page .reasoning-prompts {
   flex: none;
@@ -486,7 +494,7 @@
 .practice-page .reasoning-answer {
   flex: 1;
   display: flex;
-  min-height: 0;
+  min-height: 96px;
 }
 .practice-page .reasoning-answer textarea {
   flex: 1;
