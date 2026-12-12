@@ -393,13 +393,36 @@ test("compact Results returns keyboard focus to the code without replacing the d
   const input = page.locator(".monaco-editor textarea.inputarea");
   await page.getByRole("button", { name: "Focus editor", exact: true }).click();
   await expect(input).toBeFocused();
+  const selectedFile = page
+    .getByRole("tablist", { name: "Source files" })
+    .locator('[aria-selected="true"]');
+  await expect(selectedFile).toHaveText(/exercise\.c/);
+  const before = (await (await page.request.get("/api/drafts/align-up")).json())
+    .files;
   await page.keyboard.press("Control+End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("// preserve active tab");
   await page.getByRole("button", { name: "Show results", exact: true }).click();
   await page.keyboard.press("Alt+Shift+e");
   await expect(input).toBeFocused();
-  await expect(page.locator(".view-lines")).toContainText(
-    "preserve active tab",
-  );
+  await page.keyboard.type(" after results");
+  const marker = "// preserve active tab after results";
+  await expect(page.locator(".view-lines")).toContainText(marker);
+  await expect
+    .poll(async () => {
+      const saved = (
+        await (await page.request.get("/api/drafts/align-up")).json()
+      ).files;
+      return (
+        saved["exercise.c"].includes(marker) &&
+        Object.entries(before).every(
+          ([file, value]) => file === "exercise.c" || saved[file] === value,
+        )
+      );
+    })
+    .toBe(true);
+  await reopenEditor(page);
+  await expect(selectedFile).toHaveText(/exercise\.c/);
+  await expect(page.locator(".view-lines")).toContainText(marker);
+  await expect(page).toHaveTitle(/BitReady/);
 });

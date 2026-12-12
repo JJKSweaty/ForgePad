@@ -516,3 +516,39 @@ def test_authoring_rejects_hidden_duplicate_and_inadequate_edge_cases(tmp_path, 
             result = client.post('/api/imports/validate', json={'question': broken}).json()
             assert result['valid'] is False and result['errors']
             assert 'token' not in result
+
+
+def test_written_import_requires_validated_explicit_publish_and_survives_restart(tmp_path, package):
+    """Real API and SQLite; a written question must never invoke the compiler."""
+    from pathlib import Path
+
+    question = json.loads((Path(__file__).resolve().parents[2] / "questions/volatile-atomicity.json").read_text())
+    question.update(
+        id="shared-counter-review",
+        title="Which ISR owns the counter?",
+        hints=["Consider visibility separately from atomicity."],
+        follow_ups=["What if interrupts nest?", "Can a read tear?", "When can the counter wrap?"],
+    )
+    endpoint = "/api/questions/shared-counter-review/export"
+    runner = FakeRunner()
+    with client_for(tmp_path, package, runner) as client:
+        malformed = client.post(
+            "/api/imports/validate", content=b'{"question":', headers={"content-type": "application/json"}
+        )
+        assert malformed.status_code in (400, 422)
+        invalid = client.post("/api/imports/validate", json={"question": {**question, "prompt": ""}}).json()
+        assert not invalid["valid"] and invalid["errors"] and "token" not in invalid
+        assert client.post("/api/imports/publish", json={"token": "not-a-valid-approval"}).status_code == 409
+        assert client.get(endpoint).status_code == 404
+        validated = client.post("/api/imports/validate", json={"question": question}).json()
+        assert validated["valid"], validated["errors"]
+        assert client.get(endpoint).status_code == 404  # Preview is not publication.
+        approval = {"token": validated["token"]}
+        assert client.post("/api/imports/publish", json=approval).status_code == 201
+        assert client.post("/api/imports/publish", json=approval).status_code == 409
+    with client_for(tmp_path, package, runner) as reopened:
+        saved = reopened.get(endpoint).json()
+        for field in ("id", "version", "title", "prompt", "hints", "follow_ups"):
+            assert saved[field] == question[field]
+        assert [q["id"] for q in reopened.get("/api/questions").json()].count(question["id"]) == 1
+    assert runner.calls == []
