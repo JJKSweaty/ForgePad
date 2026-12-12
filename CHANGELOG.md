@@ -1,5 +1,10 @@
 # BitReady release notes
 
+## 0.3.18 — 2026-12-12
+
+### Fixed
+- Updated Vite to 6.4.6 and the frontend test dependency ws to 8.23.2 to resolve both dependency audit findings.
+
 ## 0.3.17 — 2026-12-12
 
 ### Improved
