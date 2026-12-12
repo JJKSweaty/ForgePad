@@ -215,3 +215,28 @@
     display: none;
   }
 }
+
+.preview-identity {
+  font: 500 12px/1.4 var(--instrument-mono);
+  color: var(--muted);
+  white-space: normal;
+  max-width: 35ch;
+}
+@media (max-width: 760px) {
+  .preview-identity {
+    font-size: 10px;
+    max-width: 15ch;
+  }
+  .topbar:has(.preview-identity) .breadcrumbs strong,
+  .topbar:has(.preview-identity) .breadcrumbs > svg {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .topbar:has(.preview-identity) [aria-label="Refresh workspace"] {
+    display: none;
+  }
+  .topbar:has(.preview-identity) .brand {
+    min-width: 24px;
+  }
+}

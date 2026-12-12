@@ -1,3 +1,4 @@
+import { browserPreview } from "./webMode";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { version as appVersion } from "../package.json";
 import {
@@ -61,6 +62,8 @@ export function SettingsPage({
   const [section, setSection] = useState<Section>(() => {
       const s = sessionStorage.getItem("forgepad.settings.section");
       if (!native && ["audio", "models"].includes(s ?? "")) return "general";
+      if (browserPreview && !["general", "compiler"].includes(s ?? ""))
+        return "general";
       return s && sectionAliases[s]
         ? sectionAliases[s]
         : sections.some(([id]) => id === s)
@@ -164,7 +167,11 @@ export function SettingsPage({
       <div className="settings-layout">
         <nav className="settings-navigation" aria-label="Settings sections">
           {sections
-            .filter(([id]) => native || id !== "audio")
+            .filter(([id]) =>
+              browserPreview
+                ? ["general", "compiler"].includes(id)
+                : native || id !== "audio",
+            )
             .map(([id, label]) => (
               <button
                 key={id}
@@ -768,16 +775,17 @@ export function SettingsPage({
                 <section className="settings-section">
                   <h2>Data Management</h2>
                   <p className="settings-description">
-                    Question revisions and practice history are saved by your
-                    workspace service.
+                    {browserPreview
+                      ? "Practice history stays in this browser profile. Clearing site data removes it."
+                      : "Question revisions and practice history are saved by your workspace service."}
                   </p>
                   <div className="setting-row">
                     <div>
                       <strong>Export workspace</strong>
                       <p>
-                        Includes authored question packages, protected grading
-                        material, source drafts, and recorded history. Retained
-                        audio stays on this Mac.
+                        {browserPreview
+                          ? "Download your drafts, interviews, attempts, bookmarks and goals."
+                          : "Includes authored question packages, protected grading material, source drafts, and recorded history. Retained audio stays on this Mac."}
                       </p>
                     </div>
                     <button

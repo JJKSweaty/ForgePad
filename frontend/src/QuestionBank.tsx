@@ -1,3 +1,4 @@
+import { browserPreview } from "./webMode";
 import type { Dispatch, SetStateAction } from "react";
 import type { LibraryFilters } from "./libraryFilters";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -233,43 +234,48 @@ export function QuestionBank({
               Add question
             </button>
           )}
-          <button
-            className="secondary"
-            data-import-entry
-            onClick={() => setImporting(true)}
-          >
-            <Upload size={14} /> Import JSON
-          </button>
-          <Popover.Root>
-            <Popover.Trigger
-              className="icon-button"
-              aria-label="Library actions"
-            >
-              <MoreHorizontal size={18} />
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content
-                className="action-menu"
-                align="end"
-                sideOffset={6}
+          {!browserPreview && (
+            <>
+              {" "}
+              <button
+                className="secondary"
+                data-import-entry
+                onClick={() => setImporting(true)}
               >
-                <Popover.Close onClick={() => setImporting(true)}>
-                  <Upload size={14} />
-                  Import questions
-                </Popover.Close>
-                <Popover.Close
-                  onClick={() =>
-                    void api("/questions/export/all")
-                      .then((d) => download("forgepad-questions.json", d))
-                      .catch((e) => setError(message(e)))
-                  }
+                <Upload size={14} /> Import JSON
+              </button>
+              <Popover.Root>
+                <Popover.Trigger
+                  className="icon-button"
+                  aria-label="Library actions"
                 >
-                  <Download size={14} />
-                  Export questions
-                </Popover.Close>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
+                  <MoreHorizontal size={18} />
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content
+                    className="action-menu"
+                    align="end"
+                    sideOffset={6}
+                  >
+                    <Popover.Close onClick={() => setImporting(true)}>
+                      <Upload size={14} />
+                      Import questions
+                    </Popover.Close>
+                    <Popover.Close
+                      onClick={() =>
+                        void api("/questions/export/all")
+                          .then((d) => download("forgepad-questions.json", d))
+                          .catch((e) => setError(message(e)))
+                      }
+                    >
+                      <Download size={14} />
+                      Export questions
+                    </Popover.Close>
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+            </>
+          )}
         </div>
       </div>
       {error && (

@@ -1,3 +1,4 @@
+import { browserPreview } from "./webMode";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as Popover from "@radix-ui/react-popover";
@@ -191,11 +192,17 @@ export function Heatmap({
               setHover(null);
             }}
           >
-            {datasets.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.label}
-              </option>
-            ))}
+            {datasets
+              .filter(
+                (d) =>
+                  !browserPreview ||
+                  !["github", "time", "attempts"].includes(d.id),
+              )
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
           </select>
           {dataset === "github" && github?.connected && (
             <button

@@ -1,3 +1,4 @@
+import { browserPreview } from "./webMode";
 import { defaultLibraryFilters } from "./libraryFilters";
 import { flushDrafts } from "./drafts";
 import {
@@ -450,22 +451,28 @@ export default function App() {
               <span>Search</span>
               <kbd>⌘ K</kbd>
             </button>
-            <button
-              className="runner-status"
-              title="Runner settings"
-              onClick={() => settings("compiler")}
-            >
-              <span
-                className={`status-dot ${health?.runner.available ? "" : "muted"}`}
-              />
-              {resourceErrors.health
-                ? "Runner status unavailable"
-                : !health
-                  ? "Checking runner…"
-                  : health.runner.available
-                    ? "Runner ready"
-                    : "Set up runner"}
-            </button>
+            {browserPreview ? (
+              <span className="preview-identity">
+                Browser preview • this browser only
+              </span>
+            ) : (
+              <button
+                className="runner-status"
+                title="Runner settings"
+                onClick={() => settings("compiler")}
+              >
+                <span
+                  className={`status-dot ${health?.runner.available ? "" : "muted"}`}
+                />
+                {resourceErrors.health
+                  ? "Runner status unavailable"
+                  : !health
+                    ? "Checking runner…"
+                    : health.runner.available
+                      ? "Runner ready"
+                      : "Set up runner"}
+              </button>
+            )}{" "}
             <button
               className="icon-button"
               aria-label="Refresh workspace"
@@ -570,7 +577,9 @@ export default function App() {
                     onSession={openSession}
                     onPractice={practice}
                     refresh={refresh}
-                    onAuthor={() => settings("authoring")}
+                    onAuthor={
+                      browserPreview ? undefined : () => settings("authoring")
+                    }
                   />
                 )}
                 {page === "practice" &&

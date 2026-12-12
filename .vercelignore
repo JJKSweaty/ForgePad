@@ -19,3 +19,7 @@ recordings
 backups
 .local
 *.tsbuildinfo
+
+# This deployment is a browser-only preview. Never discover serverless functions.
+api/
+frontend/dist-browser/

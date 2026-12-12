@@ -1,3 +1,4 @@
+import { browserPreview } from "./webMode";
 import { flushDrafts } from "./drafts";
 import { usePracticeActivity } from "./usePracticeActivity";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -288,17 +289,19 @@ export default function Interview({
                   </select>
                 </label>
               </div>
-              <label>
-                Interviewer tone
-                <select
-                  value={personality}
-                  onChange={(e) => setPersonality(e.target.value)}
-                >
-                  {["neutral", "supportive", "challenging"].map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </select>
-              </label>
+              {!browserPreview && (
+                <label>
+                  Interviewer tone
+                  <select
+                    value={personality}
+                    onChange={(e) => setPersonality(e.target.value)}
+                  >
+                    {["neutral", "supportive", "challenging"].map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                </label>
+              )}{" "}
               <div className="notice">
                 <strong>
                   {native && health?.ai.available
@@ -600,8 +603,9 @@ export default function Interview({
                     Open question workspace <ChevronRight size={14} />
                   </button>
                   <p className="small muted-text">
-                    Your question opens in its own workspace. Responses and test
-                    runs are saved for review.
+                    {browserPreview
+                      ? "Use the editor for notes and code. Compilation is desktop-only."
+                      : "Your question opens in its own workspace. Responses and test runs are saved for review."}
                   </p>
                 </div>
               </section>

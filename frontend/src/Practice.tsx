@@ -1,3 +1,4 @@
+import { browserPreview } from "./webMode";
 import {
   coachText,
   createWorkspace,
@@ -475,7 +476,8 @@ export default function Practice({
       ? "Queued · waiting for the isolated runner…"
       : "Compiling and running all tests…";
   async function execute(mode: "run" | "submit") {
-    if (running || !Object.keys(draft.current.files).length) return;
+    if (browserPreview || running || !Object.keys(draft.current.files).length)
+      return;
     setError("");
     setExecutionError("");
     setResultsOpen(true);
@@ -660,8 +662,9 @@ export default function Practice({
       )}
       {coding && (
         <p className="execution-help" id="execution-help">
-          Run checks without affecting progress. Submit runs the same tests and
-          records the attempt.
+          {browserPreview
+            ? "Edit and save here. Compile and submit on desktop."
+            : "Run checks without affecting progress. Submit runs the same tests and records the attempt."}
         </p>
       )}
       <div className="button-row">
@@ -684,7 +687,7 @@ export default function Practice({
         {coding ? (
           <>
             <button
-              disabled={running || !Object.keys(files).length}
+              disabled={browserPreview || running || !Object.keys(files).length}
               title="Compile and run all tests (Ctrl/Cmd+Enter)"
               aria-describedby="execution-help"
               onClick={() => void execute("run")}
@@ -694,7 +697,7 @@ export default function Practice({
             </button>
             <button
               className="primary"
-              disabled={running || !Object.keys(files).length}
+              disabled={browserPreview || running || !Object.keys(files).length}
               title="Submit all tests (Shift+Ctrl/Cmd+Enter)"
               aria-describedby="execution-help"
               onClick={() => void execute("submit")}
@@ -1465,7 +1468,9 @@ export default function Practice({
                     <p>
                       {executionError
                         ? "Execution could not start. Your code is still in the editor."
-                        : "Run all tests to see output and compiler diagnostics here."}
+                        : browserPreview
+                          ? "Compiler and test results require the desktop app."
+                          : "Run all tests to see output and compiler diagnostics here."}
                     </p>
                     <small>
                       Ctrl / ⌘ + Enter: all tests · Shift + Ctrl / ⌘ + Enter:

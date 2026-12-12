@@ -150,6 +150,10 @@ export type Health = {
   speech: { available: boolean; detail?: string };
 };
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (import.meta.env.MODE === "private-web") {
+    const { browserRequest } = await import("./browserStore");
+    return (await browserRequest(path, init)) as T;
+  }
   if (native) return nativeRequest<T>(path, init);
   const response = await fetch(`/api${path}`, {
     ...init,

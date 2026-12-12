@@ -1,7 +1,8 @@
+import {browserPreview} from "./webMode";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrent } from "@tauri-apps/plugin-deep-link";
-export const native = isTauri();
+export const native = !browserPreview && isTauri();
 export type NavigationTarget = {
   action: "app" | "roadmap" | "question" | "practice" | "interview" | "report";
   id: string;
